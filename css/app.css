@@ -595,3 +595,133 @@ nav.tabs button[data-tab="home"]{color:var(--blood)}
 @media (prefers-reduced-motion:reduce){.hubfog,.tile,.hubtitle,.hubsub,#view.vin>*,.tile:hover::before,.tile:hover .tilelamp{animation:none!important}}
 body.athome{margin:0}
 @media (max-width:520px){.tile{min-height:130px;padding:16px}.tileico{width:40px;height:40px;top:16px;right:16px}.tilet{font-size:1.25rem}.tile.big .tilet{font-size:1.5rem}.hubhead{padding:6vh 16px 4vh}}
+
+/* ===================== STYLY ROZHRANÍ (skiny) ===================== */
+/* pozadí uvnitř aplikace (gotický i SchreckNet) */
+#bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none;overflow:hidden}
+html[data-skin="gothic"] #bgfx,html[data-skin="schrecknet"] #bgfx{display:block}
+body.athome #bgfx,html.tvmode #bgfx{display:none!important}
+#bgfx .bgfog{position:absolute;inset:-20%;opacity:.5;background:radial-gradient(ellipse 40% 25% at 20% 70%,rgba(120,100,110,.10),transparent 70%),radial-gradient(ellipse 45% 22% at 80% 55%,rgba(110,90,100,.08),transparent 70%),radial-gradient(ellipse 50% 30% at 50% 100%,rgba(140,120,130,.10),transparent 70%);animation:fogdrift 40s ease-in-out infinite alternate}
+#bgfx .bggrain{position:absolute;inset:0;opacity:.06;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>")}
+#bgfx .bgscan{display:none}
+
+/* ---------- GOTICKÝ SPIS (výchozí) ---------- */
+:root[data-skin="gothic"][data-theme]{background:#050304}
+:root[data-skin="gothic"][data-theme] body{min-height:100vh;margin:0;background:radial-gradient(ellipse 90% 55% at 50% -12%,rgba(120,10,24,.42),transparent 60%),radial-gradient(ellipse 70% 45% at 50% 112%,rgba(70,6,14,.45),transparent 65%),#050304 fixed}
+html[data-skin="gothic"] .top{justify-content:space-between;border-bottom:0}
+html[data-skin="gothic"] .top .brand h1{font-family:"Cinzel",serif;letter-spacing:.16em;font-size:1.6rem;color:#f3e7e4;text-shadow:0 0 24px rgba(215,38,56,.4)}
+html[data-skin="gothic"] .top .brand .who{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:1.02rem}
+html[data-skin="gothic"] nav.tabs{background:linear-gradient(180deg,rgba(5,3,4,.96),rgba(5,3,4,.9));backdrop-filter:blur(6px);border-bottom:1px solid rgba(215,38,56,.35);box-shadow:0 1px 0 rgba(0,0,0,.6),0 12px 24px -18px rgba(215,38,56,.5);padding-top:10px;gap:6px}
+html[data-skin="gothic"] nav.tabs button{background:linear-gradient(180deg,rgba(28,16,18,.7),rgba(10,6,7,.9));border:1px solid rgba(215,38,56,.14);border-bottom:0;color:#a88f8e;font-family:"Cinzel",serif;font-weight:600;overflow:hidden}
+html[data-skin="gothic"] nav.tabs button::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse 80% 100% at 50% -20%,rgba(255,206,150,.28),transparent 70%);pointer-events:none}
+html[data-skin="gothic"] nav.tabs button:hover{color:#efe3e1;background:linear-gradient(180deg,rgba(44,26,24,.85),rgba(14,8,9,.95))}
+html[data-skin="gothic"] nav.tabs button:hover::before{opacity:1}
+html[data-skin="gothic"] nav.tabs button[aria-current="true"]{color:#fff;background:linear-gradient(180deg,rgba(90,12,24,.75),rgba(20,8,10,.95));border-color:rgba(215,38,56,.5);box-shadow:inset 0 -2px 0 #d72638,0 0 18px -6px rgba(215,38,56,.8);text-shadow:0 0 12px rgba(255,190,140,.35)}
+html[data-skin="gothic"] nav.tabs button[aria-current="true"]::before{opacity:.8}
+html[data-skin="gothic"] nav.tabs button[data-tab="home"]{color:#d72638}
+html[data-skin="gothic"] .sec-h{border-bottom:1px solid rgba(215,38,56,.2)}
+html[data-skin="gothic"] .sec-h h2{font-family:"Cinzel",serif;text-transform:uppercase;letter-spacing:.12em;font-size:1.35rem;color:#efe3e1;text-shadow:0 0 18px rgba(215,38,56,.25)}
+html[data-skin="gothic"] .sec-h::after{width:96px;box-shadow:0 0 10px rgba(215,38,56,.8)}
+html[data-skin="gothic"] .card,html[data-skin="gothic"] .npccard,html[data-skin="gothic"] .hdcard,html[data-skin="gothic"] .npcli{background:linear-gradient(180deg,rgba(28,16,18,.75),rgba(10,6,7,.92));border:1px solid rgba(215,38,56,.16);border-radius:4px;box-shadow:0 18px 36px -22px #000,inset 0 1px 0 rgba(255,255,255,.03);transition:border-color .35s,box-shadow .35s}
+html[data-skin="gothic"] .card:hover,html[data-skin="gothic"] .npcli:hover{border-color:rgba(255,190,140,.3);box-shadow:0 22px 40px -22px #000,inset 0 40px 60px -50px rgba(255,200,140,.35)}
+html[data-skin="gothic"] .npcli.cur{border-color:rgba(215,38,56,.6);box-shadow:inset 0 40px 60px -50px rgba(255,200,140,.4),0 0 16px -8px rgba(215,38,56,.8)}
+html[data-skin="gothic"] .label{font-family:"Cinzel",serif;letter-spacing:.14em;color:#b39a99}
+html[data-skin="gothic"] .card-h .label{color:#d9c4c2}
+html[data-skin="gothic"] .btn{background:rgba(12,7,8,.8);border:1px solid rgba(215,38,56,.35);color:#e6d6d4;transition:border-color .25s,box-shadow .25s,background .25s}
+html[data-skin="gothic"] .btn:hover{border-color:rgba(255,190,140,.55);box-shadow:0 0 14px -4px rgba(255,170,110,.45);background:rgba(30,16,16,.9)}
+html[data-skin="gothic"] .btn.pri{background:linear-gradient(180deg,#a3101f,#5e0611);border-color:#c51a2e;color:#fff;text-shadow:0 1px 0 #000;box-shadow:0 6px 18px -8px rgba(215,38,56,.8)}
+html[data-skin="gothic"] .btn.pri:hover{filter:brightness(1.12);box-shadow:0 0 20px -4px rgba(215,38,56,.9)}
+html[data-skin="gothic"] .btn.ghost{background:transparent;border-color:transparent;color:#a88f8e}
+html[data-skin="gothic"] input:not([type=checkbox]):not([type=radio]):not([type=color]),html[data-skin="gothic"] select,html[data-skin="gothic"] textarea{background:#090506;border-color:rgba(215,38,56,.2);color:#efe3e1}
+html[data-skin="gothic"] input:focus,html[data-skin="gothic"] select:focus,html[data-skin="gothic"] textarea:focus{border-color:#d72638;box-shadow:0 0 0 1px rgba(215,38,56,.4),0 0 16px -6px rgba(215,38,56,.8);outline:none}
+html[data-skin="gothic"] .chip{border-color:rgba(215,38,56,.3)}
+html[data-skin="gothic"] .note{background:rgba(12,6,8,.85);border-left:2px solid #d72638}
+html[data-skin="gothic"] .empty{border-color:rgba(215,38,56,.25);background:rgba(8,4,5,.6);font-family:"Cormorant Garamond",serif;font-style:italic;font-size:1.1rem}
+html[data-skin="gothic"] .modal-bg{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
+html[data-skin="gothic"] .modal{background:linear-gradient(180deg,#1a0e10,#080405);border:1px solid rgba(215,38,56,.35);border-top:3px solid #d72638;box-shadow:0 30px 80px #000,0 0 40px -10px rgba(215,38,56,.5)}
+html[data-skin="gothic"] .toast{background:#120709;color:#efe3e1;border:1px solid rgba(215,38,56,.5);box-shadow:0 10px 30px #000,0 0 20px -6px rgba(215,38,56,.7)}
+html[data-skin="gothic"] .board{background-color:#070405}
+
+/* ---------- SCHRECKNET (terminál Nosferatu) ---------- */
+:root[data-skin="schrecknet"][data-theme]{--bg:#020403;--surface:#061009;--sunk:#010201;--ink:#8dffad;--ink-2:#5fd884;--muted:#3a9f5d;--line:#174a2e;--blood:#ff3a4e;--blood-soft:#3a0b12;--ok:#8dffad;--warn:#ffd25a;
+  --f-display:"VT323","IBM Plex Mono",monospace;--f-body:"IBM Plex Mono",ui-monospace,monospace;color-scheme:dark}
+:root[data-skin="schrecknet"][data-theme]{background:#010201}
+:root[data-skin="schrecknet"][data-theme] body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 50% 40%,#04140a,#010201 75%) fixed;text-shadow:0 0 5px rgba(120,255,160,.28)}
+html[data-skin="schrecknet"] #bgfx .bgfog,html[data-skin="schrecknet"] #bgfx .bggrain{display:none}
+html[data-skin="schrecknet"] #bgfx .bgscan{display:block;position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 50%,transparent 60%,rgba(0,0,0,.65));animation:crtflick 6s infinite}
+@keyframes crtflick{0%,100%{opacity:1}48%{opacity:.92}50%{opacity:.8}52%{opacity:.95}}
+html[data-skin="schrecknet"] h1,html[data-skin="schrecknet"] h2,html[data-skin="schrecknet"] h3{font-family:"VT323",monospace;font-weight:400;letter-spacing:.06em}
+html[data-skin="schrecknet"] .top .brand h1{font-size:2.1rem;text-transform:uppercase}
+html[data-skin="schrecknet"] .top .brand h1::before{content:"SCHRECKNET :: ";color:var(--blood)}
+html[data-skin="schrecknet"] nav.tabs{border-bottom:1px solid var(--ink-2);background:var(--bg)}
+html[data-skin="schrecknet"] nav.tabs button{font-family:"VT323",monospace;font-size:1.15rem;border:0;border-radius:0;color:var(--muted);letter-spacing:.06em}
+html[data-skin="schrecknet"] nav.tabs button::before{content:"[ "}html[data-skin="schrecknet"] nav.tabs button::after{content:" ]"}
+html[data-skin="schrecknet"] nav.tabs button[aria-current="true"]{background:var(--ink);color:var(--bg);box-shadow:none;text-shadow:none}
+html[data-skin="schrecknet"] .sec-h{border-bottom:1px dashed var(--ink-2)}
+html[data-skin="schrecknet"] .sec-h::after{display:none}
+html[data-skin="schrecknet"] .sec-h h2{font-size:1.9rem;text-transform:uppercase}
+html[data-skin="schrecknet"] .sec-h h2::before{content:"> ";color:var(--blood)}
+html[data-skin="schrecknet"] .sec-h h2::after{content:"█";margin-left:.2em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+html[data-skin="schrecknet"] .card,html[data-skin="schrecknet"] .npccard,html[data-skin="schrecknet"] .hdcard,html[data-skin="schrecknet"] .npcli{border-radius:0;border:1px solid var(--line);background:rgba(4,14,8,.85);box-shadow:inset 0 0 0 1px rgba(141,255,173,.04)}
+html[data-skin="schrecknet"] .card-h{border-bottom:1px solid var(--line);margin:-14px -14px 10px;padding:4px 10px;background:rgba(141,255,173,.07)}
+html[data-skin="schrecknet"] .card-h .label::before{content:"▣ "}
+html[data-skin="schrecknet"] .label{font-family:"IBM Plex Mono",monospace;color:var(--ink-2)}
+html[data-skin="schrecknet"] .btn{border-radius:0;background:transparent;border:1px solid var(--ink-2);color:var(--ink);font-family:"IBM Plex Mono",monospace;text-transform:uppercase;font-size:.78rem;letter-spacing:.06em}
+html[data-skin="schrecknet"] .btn:hover{background:var(--ink);color:var(--bg);text-shadow:none}
+html[data-skin="schrecknet"] .btn.pri{background:var(--blood);border-color:var(--blood);color:#000;text-shadow:none}
+html[data-skin="schrecknet"] input:not([type=checkbox]):not([type=radio]):not([type=color]),html[data-skin="schrecknet"] select,html[data-skin="schrecknet"] textarea{border-radius:0;background:#010201;border-color:var(--line);color:var(--ink);font-family:"IBM Plex Mono",monospace;caret-color:var(--ink)}
+html[data-skin="schrecknet"] input:focus,html[data-skin="schrecknet"] textarea:focus,html[data-skin="schrecknet"] select:focus{border-color:var(--ink);outline:none;box-shadow:0 0 10px -3px rgba(141,255,173,.6)}
+html[data-skin="schrecknet"] .chip{border-radius:0}
+html[data-skin="schrecknet"] .modal{border-radius:0;background:#020604;border:1px solid var(--ink-2)}
+html[data-skin="schrecknet"] .toast{border-radius:0;background:#020604;color:var(--ink);border:1px solid var(--ink)}
+html[data-skin="schrecknet"] .empty{border-radius:0}
+/* SchreckNet – hlavní menu */
+html[data-skin="schrecknet"] .hub{background:#010201;color:var(--ink)}
+html[data-skin="schrecknet"] .hub::before{background:radial-gradient(ellipse at 50% 40%,#05190c,#010201 75%)}
+html[data-skin="schrecknet"] .hubfog{display:none}
+html[data-skin="schrecknet"] .hubgrain{opacity:.5;mix-blend-mode:normal;background:repeating-linear-gradient(180deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}
+html[data-skin="schrecknet"] .hublight{background:radial-gradient(circle 380px at var(--mx) var(--my),rgba(120,255,160,.06),transparent 70%)}
+html[data-skin="schrecknet"] .hubhead::before{content:"SCHRECKNET v6.66 :: SPOJENÍ NAVÁZÁNO :: UZEL LOUNY";display:block;font-family:"IBM Plex Mono",monospace;font-size:.75rem;letter-spacing:.2em;color:var(--blood);margin-bottom:1.2em}
+html[data-skin="schrecknet"] .hubtitle{font-family:"VT323",monospace;font-weight:400;color:var(--ink);text-shadow:0 0 18px rgba(120,255,160,.55);letter-spacing:.2em}
+html[data-skin="schrecknet"] .hubsub{font-family:"IBM Plex Mono",monospace;font-style:normal;color:var(--ink-2);font-size:.9rem}
+html[data-skin="schrecknet"] .tile{border-radius:0;background:rgba(3,12,6,.9);border:1px solid var(--line);box-shadow:none}
+html[data-skin="schrecknet"] .tile::before{background:linear-gradient(180deg,rgba(141,255,173,.12),transparent 60%)}
+html[data-skin="schrecknet"] .tile:hover{border-color:var(--ink);background:rgba(6,22,11,.95)}
+html[data-skin="schrecknet"] .tilelamp{display:none}
+html[data-skin="schrecknet"] .tilet{font-family:"VT323",monospace;font-weight:400;font-size:2rem;color:var(--ink)}
+html[data-skin="schrecknet"] .tilet::before{content:"> "}
+html[data-skin="schrecknet"] .tilesub{font-family:"IBM Plex Mono",monospace;font-style:normal;font-size:.8rem;color:var(--muted)}
+html[data-skin="schrecknet"] .tileico{color:var(--line)}html[data-skin="schrecknet"] .tile:hover .tileico{color:var(--ink)}
+html[data-skin="schrecknet"] .tilestat{color:var(--blood)}
+html[data-skin="schrecknet"] .hubfoot{border-top-color:var(--line);color:var(--muted)}
+
+/* ---------- výběr stylu v Nastavení ---------- */
+.skinpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.skinpick{grid-template-columns:1fr}}
+.skinopt{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--sunk);color:inherit;font:inherit;cursor:pointer}
+.skinopt.on{border-color:var(--blood);box-shadow:0 0 0 1px var(--blood)}
+.skinsw{width:100%;height:46px;border-radius:4px;margin-bottom:4px}
+.sw-gothic{background:radial-gradient(ellipse at 50% 0,rgba(255,200,140,.35),transparent 60%),linear-gradient(180deg,#2a1014,#060304);border:1px solid #5a1a22}
+.sw-schrecknet{background:repeating-linear-gradient(180deg,rgba(0,0,0,.4) 0 1px,transparent 1px 3px),#03140a;border:1px solid #1d6b3d;box-shadow:inset 0 0 18px rgba(120,255,160,.25)}
+.sw-classic{background:linear-gradient(90deg,#ece8e7 50%,#151012 50%);border:1px solid #888}
+
+/* ===================== EFEKTY ===================== */
+#view.fxhide{opacity:0}
+.bloodfx{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden}
+.bloodfx svg{position:absolute;left:-2%;width:104%;height:140vh;top:0;transform:translateY(-145vh);filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+.bloodfx.in svg{transform:translateY(-6vh);transition:transform .55s cubic-bezier(.6,0,.85,.45)}
+.bloodfx.out svg{transform:translateY(115vh);transition:transform .8s cubic-bezier(.45,.05,.75,.4)}
+.smokefx{position:fixed;inset:0;pointer-events:none;z-index:9400;overflow:hidden}
+.smokefx i{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.92),rgba(14,5,8,.6) 38%,rgba(0,0,0,0) 70%);filter:blur(8px);animation:smokepuff 1.2s ease-out both}
+@keyframes smokepuff{0%{transform:scale(.35);opacity:0}22%{opacity:1}100%{transform:scale(1.7) translate3d(0,-28px,0);opacity:0}}
+.smkin{animation:smkin .85s cubic-bezier(.2,.7,.2,1) both}
+@keyframes smkin{0%{opacity:0;filter:blur(12px) brightness(0);transform:scale(.97)}60%{opacity:1;filter:blur(2px) brightness(.6)}100%{opacity:1;filter:none;transform:none}}
+.dustclone{animation:dustout 1.7s ease-in both;-webkit-mask-image:linear-gradient(90deg,transparent 0 40%,#000 60% 100%);mask-image:linear-gradient(90deg,transparent 0 40%,#000 60% 100%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-position:100% 0;mask-position:100% 0}
+@keyframes dustout{0%{-webkit-mask-position:100% 0;mask-position:100% 0;filter:none}100%{-webkit-mask-position:0 0;mask-position:0 0;filter:sepia(.6) brightness(.5) blur(1.5px)}}
+.dustfx{position:fixed;inset:0;pointer-events:none;z-index:9600}
+.dustfx i{position:fixed;border-radius:50%;animation:dustp 1.4s ease-out both}
+@keyframes dustp{0%{opacity:0;transform:none}12%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+/* mobil: odlehčený styl */
+@media (max-width:700px){#bgfx .bgfog{animation:none}html[data-skin="gothic"] nav.tabs{backdrop-filter:none}}
+.nomotion #bgfx .bgfog,.nomotion #bgfx .bgscan,.nomotion .sec-h h2::after{animation:none!important}
