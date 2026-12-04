@@ -905,3 +905,8 @@ html[data-skin="schrecknet"] .skinbar{border-radius:0;border-color:var(--line)}h
 html[data-skin="schrecknet"] nav.tabs{gap:0}
 html[data-skin="schrecknet"] nav.tabs button{font-size:1.05rem;padding:6px 7px;letter-spacing:.02em}
 html[data-skin="schrecknet"] nav.tabs button::before{content:"["}html[data-skin="schrecknet"] nav.tabs button::after{content:"]"}
+/* SchreckNet: aktivní záložka ostrá – bez umělého tučného písma a bez záře */
+html[data-skin="schrecknet"] nav.tabs button{font-weight:400!important;font-size:1.25rem;line-height:1;padding:7px 7px 6px;-webkit-font-smoothing:none;font-smooth:never}
+html[data-skin="schrecknet"] nav.tabs button[aria-current="true"]{background:#8dffad;color:#010201;text-shadow:none!important;filter:none}
+html[data-skin="schrecknet"] nav.tabs button[aria-current="true"]::before,html[data-skin="schrecknet"] nav.tabs button[aria-current="true"]::after{color:#010201}
+html[data-skin="schrecknet"] .sec-h h2,html[data-skin="schrecknet"] .tilet,html[data-skin="schrecknet"] .hubtitle,html[data-skin="schrecknet"] .top .brand h1{font-weight:400!important}
