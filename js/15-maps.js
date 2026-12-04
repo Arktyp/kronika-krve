@@ -10,6 +10,9 @@ CH.maps=[];CH.mapItems=[];CH.mapPub=[];
 const MAPPEND=new Set();
 function keepPending(fresh,old){const ids=new Set(fresh.map(x=>x.id));old.forEach(x=>{if(MAPPEND.has(x.id)){if(ids.has(x.id))MAPPEND.delete(x.id);else fresh.push(x)}});return fresh}
 const hasL=()=>typeof L!=="undefined";
+// Firestore neumí pole v poli → body ukládáme jako {lat,lng}, v aplikaci pracujeme s [lat,lng]
+const ptsToDb=pts=>(pts||[]).map(p=>Array.isArray(p)?{lat:+p[0],lng:+p[1]}:{lat:+p.lat,lng:+p.lng});
+const ptsFromDb=pts=>(pts||[]).map(p=>Array.isArray(p)?p:[+p.lat,+p.lng]);
 // mapový podklad: s klíčem CARTO (Administrace → Nastavení) tmavý Dark Matter, bez klíče OpenStreetMap ztmavený filtrem
 const MAPCFG={cartoKey:"",loaded:false};
 async function mapCfgLoad(){const fs=typeof WEB!=="undefined"&&WEB.fs;if(!fs)return;try{const d=await fs.doc("config/maps").get();MAPCFG.cartoKey=d.exists?String(d.data().cartoKey||"").trim():""}catch(e){}MAPCFG.loaded=true}
@@ -23,7 +26,7 @@ function mapItemVisible(it,mp,m){const lay=(mp.layers||[]).find(l=>l.id===it.lay
   if(it.link&&it.link.npc&&it.link.field){const n=CH.npcs.find(x=>x.id===it.link.npc);if(!n)return false;const cfg=npcCfg(m);return !!(n.rev||{})[it.link.field]&&cfg[it.link.field]==="on"}
   return !!it.rev}
 function mapPubOf(mp,m){if(!mp.rev)return null;const lays=(mp.layers||[]).filter(l=>l.rev).map(l=>({id:l.id,name:l.name,color:l.color}));
-  const items=CH.mapItems.filter(it=>it.map===mp.id&&mapItemVisible(it,mp,m)).map(it=>{const o={id:it.id,type:it.type,pts:it.pts,layer:it.layer,color:it.color||"#d72638"};
+  const items=CH.mapItems.filter(it=>it.map===mp.id&&mapItemVisible(it,mp,m)).map(it=>{const o={id:it.id,type:it.type,pts:ptsToDb(it.pts),layer:it.layer,color:it.color||"#d72638"};
     ["name","desc","img"].forEach(k=>{if(String(it[k]||"").trim())o[k]=it[k]});if(it.npc){const n=CH.npcs.find(x=>x.id===it.npc);if(n&&npcPubOf(n,m))o.npc=it.npc}return o});
   const o={id:mp.id,name:mp.name||"Mapa",kind:mp.kind,layers:lays,items,updated:Date.now()};
   if(mp.kind==="image"){o.img=mp.img||"";o.w=mp.w||1000;o.h=mp.h||1000}else{o.center=mp.center||[50.3568,13.7967];o.zoom=mp.zoom||14}return o}
@@ -38,7 +41,7 @@ async function mapRepublishAll(){for(const mp of CH.maps)await mapRepublish(mp.i
 function mapLive(chid,manage){const col=x=>cloud.db.collection(`chronicles/${chid}/${x}`);if(!col("mapPub").onSnapshot)return;
   const rr=()=>{if(liveTab("chron")&&UI.chTab==="maps")liveRender();else mapDraw()};
   if(manage){LIVE.ch.push(col("maps").onSnapshot(q=>{if(CH.open!==chid)return;CH.maps=keepPending(q.docs.map(d=>({id:d.id,...d.data()})),CH.maps).sort((a,b)=>(a.order||0)-(b.order||0)||String(a.name).localeCompare(String(b.name),"cs"));rr()},()=>{}));
-    LIVE.ch.push(col("mapItems").onSnapshot(q=>{if(CH.open!==chid)return;const fresh=keepPending(q.docs.map(d=>({id:d.id,...d.data()})),CH.mapItems);
+    LIVE.ch.push(col("mapItems").onSnapshot(q=>{if(CH.open!==chid)return;const fresh=keepPending(q.docs.map(d=>{const x={id:d.id,...d.data()};x.pts=ptsFromDb(x.pts);return x}),CH.mapItems);
       if(MAPS.dirty&&MAPS.item){const mine=CH.mapItems.find(x=>x.id===MAPS.item);CH.mapItems=fresh.map(x=>x.id===MAPS.item&&mine?mine:x)}else CH.mapItems=fresh;rr()},()=>{}))}
   else LIVE.ch.push(col("mapPub").onSnapshot(q=>{if(CH.open!==chid)return;CH.mapPub=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));rr()},()=>{}))}
 
@@ -47,7 +50,8 @@ const mapCur=()=>CH.maps.find(x=>x.id===MAPS.sel);
 const itemCur=()=>CH.mapItems.find(x=>x.id===MAPS.item);
 async function mapSave(mp){const chid=CH.open;const body={...mp};delete body.id;body.updated=Date.now();
   try{await cloud.db.doc(`chronicles/${chid}/maps/${mp.id}`).set(body);await mapRepublish(mp.id)}catch(e){toast("Mapu se nepodařilo uložit – nahrál jsi nová pravidla Firestore?")}}
-async function itemSave(it){const chid=CH.open;if(!it)return;MAPS.dirty=false;clearTimeout(MAPS.t);const body={...it};delete body.id;body.updated=Date.now();
+async function itemSave(it){const chid=CH.open;if(!it)return;MAPS.dirty=false;clearTimeout(MAPS.t);const body={...it};delete body.id;body.pts=ptsToDb(it.pts);body.updated=Date.now();
+  Object.keys(body).forEach(k=>{if(body[k]===undefined)delete body[k]});
   try{await cloud.db.doc(`chronicles/${chid}/mapItems/${it.id}`).set(body);await mapRepublish(it.map);const s=document.getElementById("mapState");if(s){s.textContent="Uloženo";s.className="need ok"}}
   catch(e){MAPS.dirty=true;toast("Prvek se nepodařilo uložit – nahrál jsi nová pravidla Firestore?")}}
 function itemTouch(){MAPS.dirty=true;const s=document.getElementById("mapState");if(s){s.textContent="Ukládám…";s.className="need"}clearTimeout(MAPS.t);MAPS.t=setTimeout(()=>itemSave(itemCur()),700)}
@@ -86,7 +90,7 @@ const pinIcon=(c,dim,sel)=>L.divIcon({className:"mpin"+(dim?" dim":"")+(sel?" se
 const labelIcon=(t,c,dim,sel)=>L.divIcon({className:"mlabel"+(dim?" dim":"")+(sel?" sel":""),html:`<span style="color:${c}">${esc(t||"Popisek")}</span>`,iconSize:null});
 function mapDraw(){if(!MAPS.map||!MAPS.group)return;MAPS.group.clearLayers();const manage=chCanManage(CH.d?.meta),m=CH.d?.meta;
   let items,mp;if(manage){mp=mapCur();if(!mp)return;items=CH.mapItems.filter(it=>it.map===mp.id)}else{mp=CH.mapPub.find(x=>x.id===MAPS.sel);if(!mp)return;items=mp.items||[]}
-  items.forEach(it=>{if(MAPS.hideLayers[it.layer])return;const vis=manage?mapItemVisible(it,mp,m):true,dim=manage&&!vis,sel=manage&&it.id===MAPS.item,c=it.color||"#d72638";let lyr;
+  items.forEach(it0=>{if(MAPS.hideLayers[it0.layer])return;const it=manage?it0:{...it0,pts:ptsFromDb(it0.pts)};const vis=manage?mapItemVisible(it,mp,m):true,dim=manage&&!vis,sel=manage&&it.id===MAPS.item,c=it.color||"#d72638";let lyr;
     if(it.type==="pin"){lyr=L.marker(it.pts[0],{icon:pinIcon(c,dim,sel),draggable:manage&&MAPS.mode==="select"});if(manage)lyr.on("dragend",e=>{const p=e.target.getLatLng();it.pts=[[p.lat,p.lng]];itemSave(it)})}
     else if(it.type==="label"){lyr=L.marker(it.pts[0],{icon:labelIcon(it.name,c,dim,sel),draggable:manage&&MAPS.mode==="select"});if(manage)lyr.on("dragend",e=>{const p=e.target.getLatLng();it.pts=[[p.lat,p.lng]];itemSave(it)})}
     else if(it.type==="area")lyr=L.polygon(it.pts,{color:c,weight:sel?4:2,fillOpacity:dim?.08:.22,opacity:dim?.5:.9,dashArray:dim?"6 6":null});
@@ -110,7 +114,7 @@ function mapOpenItem(id){if(MAPS.dirty)itemSave(itemCur());const manage=chCanMan
 function mapTv(now){if(!MAPS.tv||!MAPS.map||!CH.open||!chCanManage(CH.d?.meta))return;clearTimeout(MAPS.tvT);const send=()=>{if(!MAPS.map)return;const b=MAPS.map.getBounds(),mp=mapCur();if(!mp)return;
     const pub=mapPubOf(mp,CH.d?.meta);if(!pub){tvSet({kind:"clear"}).catch(()=>{});return}const op=MAPS.open&&pub.items.find(x=>x.id===MAPS.open);
     let npc=null;if(op&&op.npc){const n=CH.npcs.find(x=>x.id===op.npc);npc=n?npcPubOf(n,CH.d?.meta):null}
-    tvSet({kind:"map",mid:mp.id,bounds:[[b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()]],open:op?{...op,npcPub:npc}:null}).catch(()=>{})};
+    tvSet({kind:"map",mid:mp.id,bounds:{s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()},open:op?{...op,npcPub:npc}:null}).catch(()=>{})};
   if(now)send();else MAPS.tvT=setTimeout(send,400)}
 
 // ---------- zobrazení ----------
@@ -205,9 +209,9 @@ function tvMapBuild(){const st=document.getElementById("tvStage"),p=TVM.pub;if(!
   if(p.kind==="image"){TVM.map=L.map(w,{...opt,crs:L.CRS.Simple,minZoom:-5});const b=[[0,0],[p.h,p.w]];if(p.img)L.imageOverlay(mapImgUrl(p.img),b).addTo(TVM.map);TVM.map.fitBounds(b)}
   else{TVM.map=L.map(w,opt).setView(p.center,p.zoom);mapTiles(TVM.map,w)}
   TVM.group=L.layerGroup().addTo(TVM.map);tvMapView()}
-function tvMapDraw(){if(!TVM.map||!TVM.pub)return;TVM.group.clearLayers();(TVM.pub.items||[]).forEach(it=>{const c=it.color||"#d72638";let l;
+function tvMapDraw(){if(!TVM.map||!TVM.pub)return;TVM.group.clearLayers();(TVM.pub.items||[]).forEach(it0=>{const it={...it0,pts:ptsFromDb(it0.pts)};const c=it.color||"#d72638";let l;
   if(it.type==="pin")l=L.marker(it.pts[0],{icon:pinIcon(c)});else if(it.type==="label")l=L.marker(it.pts[0],{icon:labelIcon(it.name,c)});else if(it.type==="area")l=L.polygon(it.pts,{color:c,weight:2,fillOpacity:.22});else l=L.polyline(it.pts,{color:c,weight:4});
   if(it.name&&it.type!=="label")l.bindTooltip(esc(it.name),{permanent:true,direction:"top",className:"tvtip"});l.addTo(TVM.group)})}
-function tvMapView(){if(TVM.map&&TVM.s&&TVM.s.bounds){TVM.map.invalidateSize();TVM.map.flyToBounds(TVM.s.bounds,{duration:.6})}}
+function tvMapView(){const b=TVM.s&&TVM.s.bounds;if(TVM.map&&b){TVM.map.invalidateSize();TVM.map.flyToBounds(Array.isArray(b)?b:[[b.s,b.w],[b.n,b.e]],{duration:.6})}}
 function tvMapOff(keepDet){if(TVM.unsub){try{TVM.unsub()}catch(e){}TVM.unsub=null}if(TVM.map){TVM.map.remove();TVM.map=null}TVM.mid=null;TVM.pub=null;
   const w=document.getElementById("tvMapWrap");if(w)w.remove();if(!keepDet){const d=document.getElementById("tvMapDet");if(d){d.classList.add("tvout");d.id="";setTimeout(()=>d.remove(),1200)}}}
