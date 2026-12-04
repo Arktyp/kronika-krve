@@ -28,9 +28,13 @@ function tvNpcHtml(o){const f=NPC_F.filter(([k])=>!["name","nick","desc"].includ
 function tvShow(s){const st=document.getElementById("tvStage");if(!st)return;
   if(s&&s.kind==="map"){if(typeof tvBoardOff==="function")tvBoardOff();tvMap(s);return}if(typeof tvMapOff==="function")tvMapOff();
   if(s&&s.kind==="board"){tvBoard(s);return}if(typeof tvBoardOff==="function")tvBoardOff();
-  if(!s||s.kind!=="npc"){if(TVS.cur){const old=st.firstElementChild;if(old){old.classList.add("tvout");setTimeout(()=>{if(!TVS.cur)st.innerHTML=""},1600)}}TVS.cur=null;tvStatus(s?"":"Čekám na Vypravěče…");return}
-  tvStatus("");const o=s.npc||{},same=TVS.cur&&TVS.cur.id===o.id;TVS.cur=o;
-  const box=document.createElement("div");box.className="tvitem "+(same?"tvupd":"tvin");box.innerHTML=tvNpcHtml(o);
+  if(!s||(s.kind!=="npc"&&s.kind!=="handout")){if(TVS.cur){const old=st.firstElementChild;if(old){old.classList.add("tvout");setTimeout(()=>{if(!TVS.cur)st.innerHTML=""},1600)}}TVS.cur=null;tvStatus(s?"":"Čekám na Vypravěče…");return}
+  tvStatus("");const hd=s.kind==="handout",o=(hd?s.h:s.npc)||{},key=(hd?"h:":"n:")+o.id,same=TVS.cur&&TVS.cur.key===key;TVS.cur={...o,key};
+  const box=document.createElement("div");box.className="tvitem "+(same?"tvupd":"tvin");box.innerHTML=hd?`<div class="tvhd">${hdHtml(o)}</div>`:tvNpcHtml(o);
   const old=st.firstElementChild;if(old&&!same){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}else if(old)old.remove();
-  st.appendChild(box)}
+  st.appendChild(box);if(hd)requestAnimationFrame(()=>tvFitHd(box))}
+// handout na TV: zvětšit tak, aby se celý vešel na obrazovku
+function tvFitHd(box){const w=box&&box.querySelector(".tvhd"),h=w&&w.firstElementChild;if(!h)return;h.style.transform="none";
+  const W=window.innerWidth*.86,H=window.innerHeight*.88,r=h.getBoundingClientRect();const k=Math.min(W/r.width,H/r.height,2.2);h.style.transform=`scale(${k})`}
+window.addEventListener("resize",()=>{const b=document.querySelector("#tvStage .tvitem:last-child");if(b&&b.querySelector(".tvhd"))tvFitHd(b)});
 Object.assign(A,{tvFull:()=>{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else d.requestFullscreen&&d.requestFullscreen().catch(()=>{})}});

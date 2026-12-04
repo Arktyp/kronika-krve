@@ -54,13 +54,13 @@ async function chLoadList(){if(!cloud?.db)return;CH.loading=true;
     CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err=""}
   catch(e){CH.err="Kroniky se nepodařilo načíst – nahrál jsi nová pravidla Firestore?";CH.list=CH.list||[]}
   CH.loading=false;render()}
-async function chOpen(chid){if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null;BOARD.open=null;BOARD.tv=false;BOARD.init=null;CH.maps=[];CH.mapItems=[];CH.mapPub=[];Object.assign(MAPS,{sel:null,item:null,mode:"select",draft:[],open:null,edit:false,tv:false,dirty:false});if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
+async function chOpen(chid){if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null;BOARD.open=null;BOARD.tv=false;BOARD.init=null;CH.maps=[];CH.mapItems=[];CH.mapPub=[];Object.assign(MAPS,{sel:null,item:null,mode:"select",draft:[],open:null,edit:false,tv:false,dirty:false});if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}CH.hds=[];CH.hdPub=[];CH.hdInit=false;HDED.id=null;HDED.data=null;HDED.dirty=false;UI.hdView=null}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
   try{const md=await cloud.db.doc("chronicles/"+chid).get();if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
     const d={meta,members:[],chars:[],requests:[]};
     if(chCanManage(meta)){const [m,c,r]=await Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get()));
       d.members=m.docs.map(x=>({id:x.id,...x.data()}));d.chars=c.docs.map(x=>({id:x.id,...x.data()}));d.requests=r.docs.map(x=>({id:x.id,...x.data()}));
       d.chars.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));d.chars.forEach(x=>{if(CH.sel[x.id]===undefined)CH.sel[x.id]=true})}
-    CH.d=d;if(LIVE.chid!==chid){if(chCanManage(meta)){chLive(chid);npcLive(chid,true);mapLive(chid,true)}else{chUnlive();LIVE.chid=chid;npcLive(chid,false);mapLive(chid,false)}}}
+    CH.d=d;if(LIVE.chid!==chid){if(chCanManage(meta)){chLive(chid);npcLive(chid,true);mapLive(chid,true);hdLive(chid,true)}else{chUnlive();LIVE.chid=chid;npcLive(chid,false);mapLive(chid,false);hdLive(chid,false)}}}
   catch(e){CH.d={err:e.message==="gone"?"Kronika už neexistuje.":"Kroniku se nepodařilo načíst."}}
   render()}
 const chRef=(u,docId)=>cloud.db.doc(`data/users/${u}/${docId}`);
@@ -145,7 +145,8 @@ async function chSaveMeta(){const chid=CH.open,m=CH.d.meta;const v=id=>document.
 // smaže kroniku včetně přihlášek a členů; postavy hráčů zůstanou hráčům (jen budou mimo kroniku)
 async function chDeleteFull(chid){const sub=async x=>{try{return (await cloud.db.collection(`chronicles/${chid}/${x}`).get()).docs.map(d=>({id:d.id,...d.data()}))}catch(e){return []}};
   const [chars,reqs,mem,npcs,pubs,maps,mitems,mpubs]=await Promise.all([sub("chars"),sub("requests"),sub("members"),sub("npcs"),sub("npcPub"),sub("maps"),sub("mapItems"),sub("mapPub")]);
-  for(const [col,arr] of [["mapPub",mpubs],["mapItems",mitems],["maps",maps]])for(const x of arr)await cloud.db.doc(`chronicles/${chid}/${col}/${x.id}`).delete().catch(()=>{});
+  const [hds,hdps]=await Promise.all([sub("handouts"),sub("handoutPub")]);
+  for(const [col,arr] of [["mapPub",mpubs],["mapItems",mitems],["maps",maps],["handoutPub",hdps],["handouts",hds]])for(const x of arr)await cloud.db.doc(`chronicles/${chid}/${col}/${x.id}`).delete().catch(()=>{});
   for(const n of pubs)await cloud.db.doc(`chronicles/${chid}/npcPub/${n.id}`).delete().catch(()=>{});
   for(const n of npcs)await cloud.db.doc(`chronicles/${chid}/npcs/${n.id}`).delete().catch(()=>{});
   await cloud.db.doc(`chronicles/${chid}/tv/now`).delete().catch(()=>{});
@@ -195,10 +196,11 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   if(D.loading)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="muted">Načítám…</p></section>`;
   if(D.err)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="note">${esc(D.err)}</p></section>`;
   const head=`<div class="sec-h"><h2>${esc(m.name||"Kronika")}</h2><span class="hint">Vypravěč: ${esc(chIsST(m)?"ty":m.stName||"—")}</span></div><div class="inline" style="margin-bottom:12px;gap:8px">${back}${chCanManage(m)?`<button class="btn" data-act="chReload">Načíst znovu</button>`:""}</div>${m.desc?`<p style="white-space:pre-wrap;margin:0 0 14px">${esc(m.desc)}</p>`:""}`;
-  const soon=`<p class="small muted" style="margin-top:16px">Handouty kroniky přibudou v další fázi.</p>`;
+  const soon="";
   if(UI.chTab==="npc")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vNpcST(m):vNpcPl()}</section>`;
   if(UI.chTab==="board")return `<section class="sec">${head}${chNav(m)}${vBoard(m)}</section>`;
   if(UI.chTab==="maps")return `<section class="sec">${head}${chNav(m)}${vMaps(m)}</section>`;
+  if(UI.chTab==="hd")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vHdST():vHdPl()}</section>`;
   const nav=chNav(m);
   if(!chCanManage(m)){const my=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id),pend=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chronReq===m.id);
     return `<section class="sec">${head}${nav}<div class="card"><div class="card-h"><span class="label">Moje postavy v kronice</span></div>
