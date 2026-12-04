@@ -13,7 +13,7 @@ function chChip(c){if(!c||c.example)return "";
   if(c.chronReq)return `<span class="chip warnchip" title="Čeká na schválení Vypravěčem">⏳ ${esc(chName(c.chronReq))}</span>`;return ""}
 const myFree=()=>S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example&&!c.chron&&!c.chronReq);
 
-async function chAfterLogin(){await chLoadList();liveStart()}
+async function chAfterLogin(){if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();return}await chLoadList();liveStart()}
 
 /* ---------- živé aktualizace (bez F5) ---------- */
 const LIVE={uid:null,list:null,own:null,ch:[],chid:null};
@@ -48,19 +48,19 @@ function chLive(chid){chUnlive();if(!cloud.db.collection("chronicles").onSnapsho
   ["requests","chars","members"].forEach(x=>{LIVE.ch.push(cloud.db.collection(`chronicles/${chid}/${x}`).onSnapshot(q=>{if(CH.open!==chid||!CH.d||!CH.d.meta)return;
     const arr=q.docs.map(d=>({id:d.id,...d.data()}));if(x==="chars"){arr.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));arr.forEach(y=>{if(CH.sel[y.id]===undefined)CH.sel[y.id]=true})}
     CH.d[x]=arr;if(liveTab("chron"))liveRender()},()=>{}))})}
-function chUnlive(){LIVE.ch.forEach(f=>{try{f()}catch(e){}});LIVE.ch=[];LIVE.chid=null}
+function chUnlive(){LIVE.ch.forEach(f=>{try{f()}catch(e){}});LIVE.ch=[];LIVE.chid=null;if(typeof NPCED!=="undefined"&&NPCED.dirty)npcSaveNow()}
 async function chLoadList(){if(!cloud?.db)return;CH.loading=true;
   try{const q=await cloud.db.collection("chronicles").get();CH.list=q.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()}));CH.meta={};CH.list.forEach(m=>CH.meta[m.id]=m);
     CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err=""}
   catch(e){CH.err="Kroniky se nepodařilo načíst – nahrál jsi nová pravidla Firestore?";CH.list=CH.list||[]}
   CH.loading=false;render()}
-async function chOpen(chid){if(LIVE.chid!==chid)chUnlive();CH.open=chid;CH.d={loading:true};if(LIVE.chid!==chid)CH.sel={};UI.confirm=null;render();
+async function chOpen(chid){if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
   try{const md=await cloud.db.doc("chronicles/"+chid).get();if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
     const d={meta,members:[],chars:[],requests:[]};
     if(chCanManage(meta)){const [m,c,r]=await Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get()));
       d.members=m.docs.map(x=>({id:x.id,...x.data()}));d.chars=c.docs.map(x=>({id:x.id,...x.data()}));d.requests=r.docs.map(x=>({id:x.id,...x.data()}));
       d.chars.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));d.chars.forEach(x=>{if(CH.sel[x.id]===undefined)CH.sel[x.id]=true})}
-    CH.d=d;if(chCanManage(meta)&&LIVE.chid!==chid)chLive(chid)}
+    CH.d=d;if(LIVE.chid!==chid){if(chCanManage(meta)){chLive(chid);npcLive(chid,true)}else{chUnlive();LIVE.chid=chid;npcLive(chid,false)}}}
   catch(e){CH.d={err:e.message==="gone"?"Kronika už neexistuje.":"Kroniku se nepodařilo načíst."}}
   render()}
 const chRef=(u,docId)=>cloud.db.doc(`data/users/${u}/${docId}`);
@@ -139,11 +139,15 @@ async function chCreate(){const name=(document.getElementById("chNewName")?.valu
   try{await cloud.db.doc("chronicles/"+id).set({name,desc,st:cloud.id,stName:cloud.dispName||"",created:Date.now(),open:true,table:{extraAdv:!!TABLE_G.extraAdv}});
     toast(`Kronika „${name}“ založena`);await chLoadList();chOpen(id)}catch(e){toast("Kroniku se nepodařilo založit – nahrál jsi nová pravidla Firestore?")}}
 async function chSaveMeta(){const chid=CH.open,m=CH.d.meta;const v=id=>document.getElementById(id);
-  const upd={...m,name:(v("chMName").value||"").trim()||m.name,desc:(v("chMDesc").value||"").trim(),open:!!v("chMOpen").checked,table:{...(m.table||{}),extraAdv:!!v("chMExtra").checked},updated:Date.now()};delete upd.id;
-  try{await cloud.db.doc("chronicles/"+chid).set(upd);toast("Nastavení kroniky uloženo");await chLoadList();chOpen(chid)}catch(e){toast("Uložení se nepovedlo.")}}
+  const nf={};NPC_CFGABLE.forEach(k=>{const el=v("chNF_"+k);if(el)nf[k]=el.value});const nfChanged=JSON.stringify(npcCfg(m))!==JSON.stringify(npcCfg({npcFields:nf}));
+  const upd={...m,name:(v("chMName").value||"").trim()||m.name,desc:(v("chMDesc").value||"").trim(),open:!!v("chMOpen").checked,table:{...(m.table||{}),extraAdv:!!v("chMExtra").checked},npcFields:nf,updated:Date.now()};delete upd.id;
+  try{await cloud.db.doc("chronicles/"+chid).set(upd);if(nfChanged)await npcRepublish(chid,upd);toast("Nastavení kroniky uloženo");await chLoadList();chOpen(chid)}catch(e){toast("Uložení se nepovedlo.")}}
 // smaže kroniku včetně přihlášek a členů; postavy hráčů zůstanou hráčům (jen budou mimo kroniku)
 async function chDeleteFull(chid){const sub=async x=>{try{return (await cloud.db.collection(`chronicles/${chid}/${x}`).get()).docs.map(d=>({id:d.id,...d.data()}))}catch(e){return []}};
-  const [chars,reqs,mem]=await Promise.all([sub("chars"),sub("requests"),sub("members")]);
+  const [chars,reqs,mem,npcs,pubs]=await Promise.all([sub("chars"),sub("requests"),sub("members"),sub("npcs"),sub("npcPub")]);
+  for(const n of pubs)await cloud.db.doc(`chronicles/${chid}/npcPub/${n.id}`).delete().catch(()=>{});
+  for(const n of npcs)await cloud.db.doc(`chronicles/${chid}/npcs/${n.id}`).delete().catch(()=>{});
+  await cloud.db.doc(`chronicles/${chid}/tv/now`).delete().catch(()=>{});
   for(const s of chars)await chKick(s.id,chid,chars,true);
   for(const r of reqs){await chRef(r.uid,r.id).update({chronReq:null}).catch(()=>{});await cloud.db.doc(`chronicles/${chid}/requests/${r.id}`).delete().catch(()=>{})}
   for(const m of mem)await cloud.db.doc(`chronicles/${chid}/members/${m.id}`).delete().catch(()=>{});
@@ -190,9 +194,11 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   if(D.loading)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="muted">Načítám…</p></section>`;
   if(D.err)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="note">${esc(D.err)}</p></section>`;
   const head=`<div class="sec-h"><h2>${esc(m.name||"Kronika")}</h2><span class="hint">Vypravěč: ${esc(chIsST(m)?"ty":m.stName||"—")}</span></div><div class="inline" style="margin-bottom:12px;gap:8px">${back}${chCanManage(m)?`<button class="btn" data-act="chReload">Načíst znovu</button>`:""}</div>${m.desc?`<p style="white-space:pre-wrap;margin:0 0 14px">${esc(m.desc)}</p>`:""}`;
-  const soon=`<p class="small muted" style="margin-top:16px">NPC, mapy a handouty kroniky přibudou v dalších fázích.</p>`;
+  const soon=`<p class="small muted" style="margin-top:16px">Mapy a handouty kroniky přibudou v dalších fázích.</p>`;
+  if(UI.chTab==="npc")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vNpcST(m):vNpcPl()}</section>`;
+  const nav=chNav(m);
   if(!chCanManage(m)){const my=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id),pend=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chronReq===m.id);
-    return `<section class="sec">${head}<div class="card"><div class="card-h"><span class="label">Moje postavy v kronice</span></div>
+    return `<section class="sec">${head}${nav}<div class="card"><div class="card-h"><span class="label">Moje postavy v kronice</span></div>
       ${my.length?`<div class="list" style="gap:8px">${my.map(c=>`<div class="inline" style="gap:8px;flex-wrap:wrap"><b class="grow">${esc(c.name||"Bez jména")}</b><span class="mono small">XP ${xpAvail(c)} · Humanity ${c.trk.hum}</span><button class="btn sm" data-act="open" data-id="${esc(c.id)}" data-go="sheet">List</button><button class="btn sm" data-act="open" data-id="${esc(c.id)}" data-go="play">Hrát</button>${UI.confirm==="leave:"+c.id?`<span class="confirm">Opravdu odejít z kroniky? Postava ti zůstane. <button class="btn sm pri" data-act="chLeave" data-id="${esc(c.id)}">Odejít</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn sm ghost" data-act="askCh" data-k="leave:${esc(c.id)}">Odejít z kroniky</button>`}</div>`).join("")}</div>`:`<p class="small muted">V této kronice zatím nemáš žádnou postavu.</p>`}
       ${pend.length?`<p class="small" style="margin-top:8px">Čeká na schválení: ${pend.map(c=>esc(c.name||"Bez jména")).join(", ")}</p>`:""}
       <div style="margin-top:10px">${chReqBox(m)}</div></div>${soon}</section>`}
@@ -200,7 +206,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   const reqs=D.requests.length?D.requests.map(r=>`<div class="inline" style="gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.2))"><span class="grow"><b>${esc(r.name||"Bez jména")}</b> <span class="small muted">${esc([r.clan,r.concept].filter(Boolean).join(" · "))}</span><br><span class="small">hráč: ${esc(r.who||"—")} · ${r.at?new Date(r.at).toLocaleString("cs-CZ"):""}</span></span><button class="btn sm pri" data-act="chApprove" data-id="${esc(r.id)}">Schválit</button><button class="btn sm" data-act="chReject" data-id="${esc(r.id)}">Zamítnout</button></div>`).join(""):`<p class="small muted">Žádné nové přihlášky.</p>`;
   const rows=D.chars.map(s=>`<tr><td><input type="checkbox" data-act="chSel" data-id="${esc(s.id)}"${CH.sel[s.id]?" checked":""} aria-label="Vybrat"></td><td><b>${esc(s.name||"Bez jména")}</b><br><span class="small muted">${esc([s.clan,s.pred].filter(Boolean).join(" · "))}</span></td><td>${esc(s.uid===chMe()?"ty":s.who||"—")}</td><td class="mono">${esc(s.xp??"")}</td><td class="mono">${esc(s.hum??"")}</td>
     <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-act="chOpenChar" data-id="${esc(s.id)}">Otevřít / upravit</button> ${UI.confirm==="kick:"+s.id?`<span class="confirm">Vyřadit? Postava zůstane hráči. <button class="btn sm pri" data-act="chKick" data-id="${esc(s.id)}">Vyřadit</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn sm ghost" data-act="askCh" data-k="kick:${esc(s.id)}">Vyřadit</button>`}</td></tr>`).join("");
-  return `<section class="sec">${head}
+  return `<section class="sec">${head}${nav}
    <div class="card" style="margin-bottom:12px"><div class="card-h"><span class="label">Přihlášky</span>${D.requests.length?`<span class="chip warnchip">${D.requests.length}</span>`:""}</div>${reqs}</div>
    <div class="card" style="margin-bottom:12px"><div class="card-h"><span class="label">Postavy v kronice</span><span class="small muted" style="margin-left:auto">${D.chars.length} ${plural(D.chars.length,"postava","postavy","postav")} · ${D.members.length} ${plural(D.members.length,"hráč","hráči","hráčů")}</span></div>
     ${D.chars.length?`<div style="overflow-x:auto"><table class="chtable"><thead><tr><th><input type="checkbox" data-act="chSelAll"${sel===D.chars.length?" checked":""} aria-label="Vybrat vše"></th><th>Postava</th><th>Hráč</th><th>XP</th><th>Humanity</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -212,6 +218,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
     <label class="field" style="margin-top:8px"><span class="label">Popis pro hráče</span><textarea id="chMDesc" rows="3" maxlength="1500">${esc(m.desc||"")}</textarea></label>
     <label style="display:flex;gap:10px;margin-top:10px;cursor:pointer"><input type="checkbox" id="chMOpen"${m.open!==false?" checked":""}><span><b>Přijímat přihlášky</b><br><span class="small muted">Vypnuto = kroniku hráči vidí, ale nemohou se přihlásit.</span></span></label>
     <label style="display:flex;gap:10px;margin-top:10px;cursor:pointer"><input type="checkbox" id="chMExtra"${m.table?.extraAdv?" checked":""}><span><b>Výhody navíc za Flaws navíc (1 : 1)</b><br><span class="small muted">Pravidlo stolu pro postavy v této kronice.</span></span></label>
+    ${npcCfgBox(m)}
     <div class="inline" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="btn pri" data-act="chSaveMeta">Uložit nastavení</button><span style="margin-left:auto">${UI.confirm==="chdel"?`<span class="confirm">Smazat kroniku „${esc(m.name)}“? Postavy zůstanou hráčům, jen budou mimo kroniku. <button class="btn sm pri" data-act="chDelete">Smazat</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn ghost" data-act="askCh" data-k="chdel">Smazat kroniku…</button>`}</span></div></details>
    ${soon}</section>`}
 
