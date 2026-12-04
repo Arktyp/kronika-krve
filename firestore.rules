@@ -1,27 +1,125 @@
 rules_version = '2';
+// Kronika krve – pravidla databáze (fáze 1: kroniky, admin, blokace)
+// Vložit celé do Firebase → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Vypravěč: tento účet (User UID z Authentication → Users) vidí postavy všech hráčů
-    // a smí jim předat postavu do účtu
-    function isStoryteller() {
-      return request.auth != null
-        && request.auth.uid in ['p5qnhlYFwoackavMYWD6owFkIYh2'];
+    // ---------- pomocné funkce ----------
+    // Hlavní admin je napevno (pojistka, aby ses nikdy nezamkl). Další adminy přidáš v aplikaci (config/roles).
+    function isRootAdmin() {
+      return request.auth != null && request.auth.uid in ['p5qnhlYFwoackavMYWD6owFkIYh2'];
+    }
+    function isBlocked() {
+      return exists(/databases/$(database)/documents/blocked/$(request.auth.uid));
+    }
+    // přihlášený a nezablokovaný
+    function signedIn() {
+      return request.auth != null && (isRootAdmin() || !isBlocked());
+    }
+    function isAdmin() {
+      return isRootAdmin() || (signedIn()
+        && exists(/databases/$(database)/documents/config/roles)
+        && request.auth.uid in get(/databases/$(database)/documents/config/roles).data.get('admins', []));
     }
     function isMe(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return signedIn() && request.auth.uid == uid;
+    }
+    // je přihlášený uživatel Vypravěčem kroniky chid?
+    function isST(chid) {
+      return signedIn() && chid is string && chid != ''
+        && exists(/databases/$(database)/documents/chronicles/$(chid))
+        && get(/databases/$(database)/documents/chronicles/$(chid)).data.st == request.auth.uid;
+    }
+    function f(d, k) { return d.get(k, null); }
+
+    // ---------- postavy a data hráčů ----------
+    // data/users/<uid>/c_<id> = postava (pole chron = kronika, chronReq = kronika, kam se hlásí)
+    match /data/users/{uid}/{docId} {
+      allow read: if isMe(uid) || isAdmin()
+        || isST(f(resource.data, 'chron')) || isST(f(resource.data, 'chronReq'));
+
+      // hráč sám: nesmí se sám zapsat do kroniky (to dělá jen Vypravěč schválením)
+      allow create: if isAdmin()
+        || (isMe(uid) && f(request.resource.data, 'chron') == null)
+        // Vypravěč předává svou postavu hráči, který už je členem kroniky
+        || (isST(f(request.resource.data, 'chron'))
+            && exists(/databases/$(database)/documents/chronicles/$(f(request.resource.data, 'chron'))/members/$(uid)));
+
+      allow update: if isAdmin()
+        // hráč: kronika zůstává stejná, nebo z ní odchází
+        || (isMe(uid) && (f(request.resource.data, 'chron') == f(resource.data, 'chron')
+                          || f(request.resource.data, 'chron') == null))
+        // Vypravěč kroniky: úpravy postavy, nebo vyřazení z kroniky
+        || (isST(f(resource.data, 'chron')) && (f(request.resource.data, 'chron') == f(resource.data, 'chron')
+                                                || f(request.resource.data, 'chron') == null))
+        // Vypravěč, kam se postava hlásí: schválení (chron = chronReq) nebo zamítnutí (chron beze změny)
+        || (isST(f(resource.data, 'chronReq')) && (f(request.resource.data, 'chron') == f(resource.data, 'chronReq')
+                                                   || f(request.resource.data, 'chron') == f(resource.data, 'chron')));
+
+      allow delete: if isMe(uid) || isAdmin();
     }
 
-    // Postavy, knihovna a NPC každého hráče: zapisuje on sám (a Vypravěč při předání postavy)
-    match /data/users/{uid}/{doc=**} {
-      allow read, write: if isMe(uid);
-      allow read, write: if isStoryteller();
-    }
-
-    // Seznam postav pro přehled Vypravěče
+    // přehled postav každého hráče (pro admina)
     match /roster/{uid} {
-      allow read, write: if isMe(uid);
-      allow read, write: if isStoryteller();
+      allow read, write: if isMe(uid) || isAdmin();
+    }
+
+    // registr uživatelů (jméno, e-mail, poslední přihlášení) – zapisuje uživatel sám, čte admin
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if isMe(uid) || isAdmin();
+    }
+
+    // blokace účtů – spravuje jen admin; uživatel si smí přečíst, že je zablokovaný
+    match /blocked/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // role (seznam adminů) – čtou všichni přihlášení, mění admin
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // výchozí pravidla stolu (pro postavy mimo kroniku)
+    match /settings/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- kroniky ----------
+    match /chronicles/{chid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.st == request.auth.uid;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.st == request.auth.uid && request.resource.data.st == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.st == request.auth.uid);
+
+      // členové kroniky (hráči)
+      match /members/{m} {
+        allow read: if isMe(m) || isST(chid) || isAdmin();
+        allow create, update: if isST(chid) || isAdmin();
+        allow delete: if isMe(m) || isST(chid) || isAdmin();
+      }
+
+      // postavy v kronice (souhrn pro Vypravěče); id = c_<id postavy>
+      match /chars/{docId} {
+        allow read: if isST(chid) || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create, update: if isST(chid) || isAdmin()
+          || (signedIn() && request.resource.data.uid == request.auth.uid
+              && exists(/databases/$(database)/documents/chronicles/$(chid)/members/$(request.auth.uid))
+              && (resource == null || resource.data.uid == request.auth.uid));
+        allow delete: if isST(chid) || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      }
+
+      // přihlášky postav; id = c_<id postavy>
+      match /requests/{docId} {
+        allow read: if isST(chid) || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+          && (resource == null || resource.data.uid == request.auth.uid);
+        allow delete: if isST(chid) || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      }
     }
 
     // Všechno ostatní je zakázané
