@@ -18,7 +18,7 @@ async function chAfterLogin(){if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();
 /* ---------- živé aktualizace (bez F5) ---------- */
 const LIVE={uid:null,list:null,own:null,ch:[],chid:null};
 // překreslí, ale zachová rozepsané hodnoty v polích, kurzor a rozbalené části
-function liveRender(){const v=document.getElementById("view");if(!v)return;const keep={},det={};
+function liveRender(){const v=document.getElementById("view");if(!v)return;if(typeof BOARD!=="undefined"&&BOARD.ptr){BOARD.pending=true;return}const keep={},det={};
   v.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>keep[el.id]=el.type==="checkbox"?el.checked:el.value);
   v.querySelectorAll("details[id]").forEach(el=>det[el.id]=el.open);
   const a=document.activeElement,aid=a&&a.id&&v.contains(a)?a.id:null;let pos=null;try{pos=a.selectionStart}catch(e){}
@@ -54,7 +54,7 @@ async function chLoadList(){if(!cloud?.db)return;CH.loading=true;
     CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err=""}
   catch(e){CH.err="Kroniky se nepodařilo načíst – nahrál jsi nová pravidla Firestore?";CH.list=CH.list||[]}
   CH.loading=false;render()}
-async function chOpen(chid){if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
+async function chOpen(chid){if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null;BOARD.open=null;BOARD.tv=false;BOARD.init=null}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
   try{const md=await cloud.db.doc("chronicles/"+chid).get();if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
     const d={meta,members:[],chars:[],requests:[]};
     if(chCanManage(meta)){const [m,c,r]=await Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get()));
@@ -196,6 +196,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   const head=`<div class="sec-h"><h2>${esc(m.name||"Kronika")}</h2><span class="hint">Vypravěč: ${esc(chIsST(m)?"ty":m.stName||"—")}</span></div><div class="inline" style="margin-bottom:12px;gap:8px">${back}${chCanManage(m)?`<button class="btn" data-act="chReload">Načíst znovu</button>`:""}</div>${m.desc?`<p style="white-space:pre-wrap;margin:0 0 14px">${esc(m.desc)}</p>`:""}`;
   const soon=`<p class="small muted" style="margin-top:16px">Mapy a handouty kroniky přibudou v dalších fázích.</p>`;
   if(UI.chTab==="npc")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vNpcST(m):vNpcPl()}</section>`;
+  if(UI.chTab==="board")return `<section class="sec">${head}${chNav(m)}${vBoard(m)}</section>`;
   const nav=chNav(m);
   if(!chCanManage(m)){const my=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id),pend=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chronReq===m.id);
     return `<section class="sec">${head}${nav}<div class="card"><div class="card-h"><span class="label">Moje postavy v kronice</span></div>

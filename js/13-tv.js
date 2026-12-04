@@ -26,6 +26,7 @@ function tvNpcHtml(o){const f=NPC_F.filter(([k])=>!["name","nick","desc"].includ
    ${f.length?`<div class="tvfields">${f.map(([k,en,cz])=>`<div><span class="tvl">${esc(cz)}</span><span class="tvv">${esc(o[k])}</span></div>`).join("")}</div>`:""}
    ${o.desc?`<p class="tvdesc">${esc(o.desc)}</p>`:""}</div></div>`}
 function tvShow(s){const st=document.getElementById("tvStage");if(!st)return;
+  if(s&&s.kind==="board"){tvBoard(s);return}if(typeof tvBoardOff==="function")tvBoardOff();
   if(!s||s.kind!=="npc"){if(TVS.cur){const old=st.firstElementChild;if(old){old.classList.add("tvout");setTimeout(()=>{if(!TVS.cur)st.innerHTML=""},1600)}}TVS.cur=null;tvStatus(s?"":"Čekám na Vypravěče…");return}
   tvStatus("");const o=s.npc||{},same=TVS.cur&&TVS.cur.id===o.id;TVS.cur=o;
   const box=document.createElement("div");box.className="tvitem "+(same?"tvupd":"tvin");box.innerHTML=tvNpcHtml(o);

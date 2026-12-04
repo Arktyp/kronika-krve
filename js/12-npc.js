@@ -20,10 +20,11 @@ function npcPubOf(n,m){const cfg=npcCfg(m),r=n.rev||{},o={id:n.id};let any=false
   if(r.img&&n.img){o.img=n.img;any=true}if(r.name&&n.name){o.name=n.name;any=true}
   NPC_F.forEach(([k])=>{if(k==="name")return;if(cfg[k]==="on"&&r[k]&&String(n[k]||"").trim()){o[k]=n[k];any=true}});
   if(cfg.imgs==="on"&&r.imgs&&(n.imgs||[]).filter(Boolean).length){o.imgs=n.imgs.filter(Boolean);any=true}
+  if(any&&n.bx!=null){o.bx=n.bx;o.by=n.by}
   return any?o:null}
 function npcLive(chid,manage){const col=x=>cloud.db.collection(`chronicles/${chid}/${x}`);if(!col("npcPub").onSnapshot)return;
   if(manage){LIVE.ch.push(col("npcs").onSnapshot(q=>{if(CH.open!==chid)return;CH.npcs=q.docs.map(d=>({id:d.id,...d.data()})).sort(npcSort);
-      if(NPCED.id&&!NPCED.dirty){const n=CH.npcs.find(x=>x.id===NPCED.id);if(n)NPCED.data=clone(n)}if(liveTab("chron")&&UI.chTab==="npc")liveRender()},()=>{}));
+      if(NPCED.id&&!NPCED.dirty){const n=CH.npcs.find(x=>x.id===NPCED.id);if(n)NPCED.data=clone(n)}if(liveTab("chron")&&(UI.chTab==="npc"||UI.chTab==="board"))liveRender()},()=>{}));
     LIVE.ch.push(cloud.db.doc(`chronicles/${chid}/tv/now`).onSnapshot(d=>{if(CH.open!==chid)return;CH.tv=d.exists?d.data():null;if(liveTab("chron")&&UI.chTab==="npc")liveRender()},()=>{}))}
   else LIVE.ch.push(col("npcPub").onSnapshot(q=>{if(CH.open!==chid)return;const old=new Set(CH.pub.map(x=>x.id));CH.pub=q.docs.map(d=>({id:d.id,...d.data()})).sort(npcSort);
     const nw=CH.pub.filter(x=>!old.has(x.id));if(CH.pubInit&&nw.length)toast(`Nová postava v kronice: ${nw.map(x=>x.name||"Neznámý").join(", ")}`);CH.pubInit=true;
@@ -53,7 +54,7 @@ async function tvClear(){try{await tvSet({kind:"clear"});toast("TV zatemněna")}
 function tvOpenWin(){const w=window.open(location.pathname+"?tv="+encodeURIComponent(CH.open),"kk-tv","width=1280,height=720");if(!w)toast("Prohlížeč okno zablokoval – povol vyskakovací okna pro tuto stránku.")}
 
 // ---------- zobrazení ----------
-function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`]];
+function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`],["board","Board postav"]];
   return `<div class="inline chnav" style="gap:6px;margin:0 0 14px;flex-wrap:wrap">${tabs.map(([k,l])=>`<button class="btn${(UI.chTab||"over")===k?" pri":""}" data-act="chTab" data-v="${k}">${l}</button>`).join("")}
    ${chCanManage(m)?`<span style="margin-left:auto" class="inline"><button class="btn" data-act="tvOpen" title="Otevři na druhé obrazovce nebo na TV">📺 Otevřít TV okno</button><button class="btn ghost" data-act="tvClear">Zatemnit TV</button></span>`:""}</div>`}
 function npcCardPub(o,big){const f=NPC_F.filter(([k])=>k!=="name"&&o[k]);

@@ -1,0 +1,82 @@
+/* ===================== BOARD POSTAV (jako Miro) ===================== */
+// Plocha s kartami NPC. Pozice karty = bx/by v NPC (u odhalených i ve veřejné verzi). Hráči vidí jen odhalené karty.
+// ST může karty přetahovat a pohled posílat na TV (tv/now kind "board": střed + šířka pohledu + otevřená karta).
+const BCW=150,BCH=230; // velikost karty na ploše
+const BOARD={x:40,y:40,z:.8,init:null,ptr:null,tv:false,open:null,tvT:null,pending:false};
+function boardItems(manage){return manage?CH.npcs.map(n=>({id:n.id,bx:n.bx,by:n.by,img:n.img||"",name:n.name,hidden:!npcPubOf(n,CH.d?.meta)})):CH.pub.map(o=>({...o}))}
+// karty bez pozice: dočasně za ostatní (ST je pak rozmístí a uloží)
+function boardFill(items){let maxY=0;items.forEach(i=>{if(i.bx!=null)maxY=Math.max(maxY,i.by+BCH)});let k=0;items.forEach(i=>{if(i.bx==null){i.bx=(k%6)*(BCW+30);i.by=maxY+60+Math.floor(k/6)*(BCH+40);i.tmp=true;k++}});return items}
+// automatické rozmístění (ST): skupiny podle frakce, kterou hráči už znají – skrytá frakce se pozicí neprozradí
+async function boardAutoPlace(all){const m=CH.d?.meta,todo=CH.npcs.filter(n=>all||n.bx==null);if(!todo.length)return;
+  const placed=all?[]:CH.npcs.filter(n=>n.bx!=null);const groups={};todo.forEach(n=>{const p=npcPubOf(n,m);const g=(p&&p.faction)||"￿";(groups[g]=groups[g]||[]).push(n)});
+  let gx=0;if(placed.length)gx=Math.max(...placed.map(n=>n.bx))+BCW+120;
+  for(const g of Object.keys(groups).sort((a,b)=>a.localeCompare(b,"cs"))){const arr=groups[g].sort(npcSort);
+    arr.forEach((n,i)=>{n.bx=gx+(i%3)*(BCW+24);n.by=Math.floor(i/3)*(BCH+36)});gx+=3*(BCW+24)+110}
+  for(const n of todo)await boardSavePos(n.id,n.bx,n.by,true);if(all)toast("Karty rozmístěny podle frakcí")}
+async function boardSavePos(id,bx,by,quiet){const chid=CH.open,n=CH.npcs.find(x=>x.id===id);if(n){n.bx=bx;n.by=by}if(NPCED.data&&NPCED.id===id){NPCED.data.bx=bx;NPCED.data.by=by}
+  try{await cloud.db.doc(`chronicles/${chid}/npcs/${id}`).set({bx,by},{merge:true});if(n&&npcPubOf(n,CH.d?.meta))await cloud.db.doc(`chronicles/${chid}/npcPub/${id}`).set({bx,by},{merge:true})}
+  catch(e){if(!quiet)toast("Pozici se nepodařilo uložit.")}}
+function boardCard(i,manage){return `<div class="bcard${i.hidden?" hid":""}${manage?" st":""}" data-bid="${esc(i.id)}" style="left:${i.bx}px;top:${i.by}px"><div class="bimg">${i.img&&(manage||i.img)?imgTag(i.img):NPC_SIL}</div><div class="bname${i.name?"":" unk"}">${esc(i.name||"Neznámý")}</div>${manage&&i.hidden?'<span class="bhid">skryto</span>':""}</div>`}
+function vBoard(m){const manage=chCanManage(m),items=boardFill(boardItems(manage));
+  if(manage&&CH.npcs.some(n=>n.bx==null)&&!BOARD.placing){BOARD.placing=true;setTimeout(()=>boardAutoPlace(false).finally(()=>{BOARD.placing=false;render();setTimeout(boardFit,30)}),0)}
+  if(BOARD.init!==CH.open){BOARD.init=CH.open;setTimeout(boardFit,0)}
+  queueMicrotask(boardApply);
+  const det=BOARD.open&&(manage?CH.npcs.find(n=>n.id===BOARD.open):CH.pub.find(o=>o.id===BOARD.open));
+  const detPub=det?(manage?npcPubOf(det,m):det):null;
+  return `<div class="inline btool" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" data-act="bZoom" data-d="1.25" aria-label="Přiblížit">＋</button><button class="btn sm" data-act="bZoom" data-d="0.8" aria-label="Oddálit">－</button><button class="btn sm" data-act="bFit">Zobrazit vše</button>
+    ${manage?`<button class="btn sm" data-act="bAuto">Rozmístit podle frakcí</button><span style="margin-left:auto" class="inline"><label class="revt${BOARD.tv?" on":""}" style="min-width:0"><input type="checkbox" data-act="bTv"${BOARD.tv?" checked":""}><span>📺 TV sleduje můj pohled</span></label></span>`:""}</div>
+   <div class="board" id="board"><div class="bplane" id="bplane">${items.map(i=>boardCard(i,manage)).join("")}</div>${items.length?"":`<div class="bempty">${manage?"Zatím žádná NPC – založ je v záložce NPC.":"Zatím jste nepotkali žádnou důležitou postavu."}</div>`}</div>
+   <p class="small muted" style="margin-top:6px">Táhni plochu myší, kolečkem přibližuj, klikni na kartu pro detail.${manage?" Kartu přesuneš přetažením – pozici uvidí i hráči. Skryté karty vidíš jen ty.":""}</p>
+   ${det?`<div class="modal-bg" data-act="bClose"><div class="modal npcmodal" data-stop="1">${detPub?npcCardPub(detPub,true):`<p class="note">Toto NPC je pro hráče skryté.</p>`}<div class="inline" style="margin-top:12px;gap:8px">${manage?`<button class="btn" data-act="bEdit" data-id="${esc(det.id)}">Upravit v záložce NPC</button>`:""}<button class="btn" data-act="bClose">Zavřít</button></div></div></div>`:""}`}
+function boardApply(){const p=document.getElementById("bplane");if(p)p.style.transform=`translate(${BOARD.x}px,${BOARD.y}px) scale(${BOARD.z})`}
+function boardFit(){const b=document.getElementById("board"),cards=[...document.querySelectorAll("#bplane .bcard")];if(!b||!cards.length)return;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;cards.forEach(c=>{const x=parseFloat(c.style.left),y=parseFloat(c.style.top);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+BCW);y1=Math.max(y1,y+BCH)});
+  const W=b.clientWidth,H=b.clientHeight,pad=40;BOARD.z=Math.max(.15,Math.min(1.6,Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0))));
+  BOARD.x=(W-(x1-x0)*BOARD.z)/2-x0*BOARD.z;BOARD.y=(H-(y1-y0)*BOARD.z)/2-y0*BOARD.z;boardApply();boardTv()}
+function boardZoom(f,cx,cy){const b=document.getElementById("board");if(!b)return;const r=b.getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2}
+  const nz=Math.max(.15,Math.min(2.5,BOARD.z*f));BOARD.x=cx-(cx-BOARD.x)*(nz/BOARD.z);BOARD.y=cy-(cy-BOARD.y)*(nz/BOARD.z);BOARD.z=nz;boardApply();boardTv()}
+// pohled pro TV: střed a šířka viditelné části v souřadnicích plochy
+function boardTv(now){if(!BOARD.tv||!CH.open)return;clearTimeout(BOARD.tvT);const send=()=>{const b=document.getElementById("board");if(!b)return;const W=b.clientWidth,H=b.clientHeight;
+    const op=BOARD.open&&CH.npcs.find(n=>n.id===BOARD.open),pub=op?npcPubOf(op,CH.d?.meta):null;
+    tvSet({kind:"board",view:{cx:(W/2-BOARD.x)/BOARD.z,cy:(H/2-BOARD.y)/BOARD.z,vw:W/BOARD.z,vh:H/BOARD.z},open:pub?{...pub}:null}).catch(()=>{})};
+  if(now)send();else BOARD.tvT=setTimeout(send,350)}
+function boardOpen(id){const manage=chCanManage(CH.d?.meta);BOARD.open=id;
+  if(manage&&BOARD.tv){const n=CH.npcs.find(x=>x.id===id);if(n&&!npcPubOf(n,CH.d?.meta))toast("NPC je skryté – na TV se neotevře.");boardTv(true)}
+  render()}
+// myš / dotyk: posun plochy, přetažení karty (ST), klik = detail
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("#board");if(!b||e.button>0)return;const card=e.target.closest(".bcard");
+  BOARD.ptr={sx:e.clientX,sy:e.clientY,x:BOARD.x,y:BOARD.y,card:card?card.dataset.bid:null,el:card,moved:false,cx:card?parseFloat(card.style.left):0,cy:card?parseFloat(card.style.top):0,st:chCanManage(CH.d?.meta)};
+  b.setPointerCapture&&b.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener("pointermove",e=>{const P=BOARD.ptr;if(!P)return;const dx=e.clientX-P.sx,dy=e.clientY-P.sy;if(!P.moved&&Math.hypot(dx,dy)<5)return;P.moved=true;
+  if(P.card&&P.st){P.el.style.left=(P.cx+dx/BOARD.z)+"px";P.el.style.top=(P.cy+dy/BOARD.z)+"px";P.el.classList.add("drag")}
+  else{BOARD.x=P.x+dx;BOARD.y=P.y+dy;boardApply();boardTv()}});
+document.addEventListener("pointerup",e=>{const P=BOARD.ptr;if(!P)return;BOARD.ptr=null;
+  if(P.card&&!P.moved)boardOpen(P.card);
+  else if(P.card&&P.st&&P.moved){P.el.classList.remove("drag");boardSavePos(P.card,Math.round(parseFloat(P.el.style.left)),Math.round(parseFloat(P.el.style.top)))}
+  if(BOARD.pending){BOARD.pending=false;liveRender()}});
+document.addEventListener("wheel",e=>{const b=e.target.closest&&e.target.closest("#board");if(!b)return;e.preventDefault();const r=b.getBoundingClientRect();boardZoom(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+window.addEventListener("resize",()=>{if(document.getElementById("board"))boardTv()});
+Object.assign(A,{
+  bZoom:t=>boardZoom(+t.dataset.d),bFit:()=>boardFit(),bAuto:()=>boardAutoPlace(true).then(()=>{render();setTimeout(boardFit,50)}),
+  bTv:t=>{BOARD.tv=!!t.checked;render();if(BOARD.tv){boardTv(true);toast("TV teď sleduje tvůj pohled na board")}else tvClear()},
+  bClose:(t,e)=>{if(e&&e.target.closest("[data-stop]")&&!t.matches("button"))return;BOARD.open=null;if(BOARD.tv)boardTv(true);render()},
+  bEdit:t=>{BOARD.open=null;UI.chTab="npc";npcSelect(t.dataset.id)}});
+
+/* ---------- board na TV ---------- */
+const TVB={unsub:null,pub:[],s:null};
+function tvBoard(s){TVB.s=s;const st=document.getElementById("tvStage");if(!st)return;tvStatus("");
+  if(TVS.cur){const old=st.querySelector(".tvitem");if(old){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}TVS.cur=null}
+  if(!TVB.unsub)TVB.unsub=WEB.fs.collection(`chronicles/${TVMODE}/npcPub`).onSnapshot(q=>{TVB.pub=q.docs.map(d=>({id:d.id,...d.data()}));tvBoardDraw()},e=>tvStatus("Board nejde načíst ("+(e.code||e.message)+")",true));
+  let w=document.getElementById("tvBoardWrap");if(!w){w=document.createElement("div");w.id="tvBoardWrap";w.className="tvboard tvin";w.innerHTML=`<div class="bplane tvplane" id="tvPlane"></div>`;st.appendChild(w)}
+  tvBoardDraw();
+  // detail otevřené karty
+  const cur=document.getElementById("tvDet"),o=s.open;
+  if(o&&(!cur||cur.dataset.id!==o.id||cur.dataset.h!==JSON.stringify(o))){cur&&cur.remove();const d=document.createElement("div");d.id="tvDet";d.className="tvitem tvdet "+(cur&&cur.dataset.id===o.id?"tvupd":"tvin");d.dataset.id=o.id;d.dataset.h=JSON.stringify(o);d.innerHTML=tvNpcHtml(o);st.appendChild(d)}
+  else if(!o&&cur){cur.classList.add("tvout");cur.id="";setTimeout(()=>cur.remove(),1200)}}
+function tvBoardDraw(){const p=document.getElementById("tvPlane"),w=document.getElementById("tvBoardWrap");if(!p||!w||!TVB.s)return;
+  const items=boardFill(TVB.pub.map(o=>({...o})));p.innerHTML=items.map(i=>boardCard(i,false)).join("");
+  const v=TVB.s.view||{cx:0,cy:0,vw:1200,vh:700},W=w.clientWidth,H=w.clientHeight,z=Math.min(W/v.vw,H/v.vh);
+  p.style.transform=`translate(${W/2-v.cx*z}px,${H/2-v.cy*z}px) scale(${z})`}
+function tvBoardOff(){const w=document.getElementById("tvBoardWrap");if(w){w.classList.add("tvout");w.id="";setTimeout(()=>w.remove(),1200)}const d=document.getElementById("tvDet");if(d){d.classList.add("tvout");d.id="";setTimeout(()=>d.remove(),1200)}
+  if(TVB.unsub){try{TVB.unsub()}catch(e){}TVB.unsub=null}TVB.s=null}
+window.addEventListener("resize",()=>{if(TVB.s)tvBoardDraw()});
