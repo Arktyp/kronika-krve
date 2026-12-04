@@ -13,19 +13,54 @@ function chChip(c){if(!c||c.example)return "";
   if(c.chronReq)return `<span class="chip warnchip" title="Čeká na schválení Vypravěčem">⏳ ${esc(chName(c.chronReq))}</span>`;return ""}
 const myFree=()=>S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example&&!c.chron&&!c.chronReq);
 
-async function chAfterLogin(){await chLoadList()}
+async function chAfterLogin(){await chLoadList();liveStart()}
+
+/* ---------- živé aktualizace (bez F5) ---------- */
+const LIVE={uid:null,list:null,own:null,ch:[],chid:null};
+// překreslí, ale zachová rozepsané hodnoty v polích, kurzor a rozbalené části
+function liveRender(){const v=document.getElementById("view");if(!v)return;const keep={},det={};
+  v.querySelectorAll("input[id],textarea[id],select[id]").forEach(el=>keep[el.id]=el.type==="checkbox"?el.checked:el.value);
+  v.querySelectorAll("details[id]").forEach(el=>det[el.id]=el.open);
+  const a=document.activeElement,aid=a&&a.id&&v.contains(a)?a.id:null;let pos=null;try{pos=a.selectionStart}catch(e){}
+  render();
+  for(const id in keep){const el=document.getElementById(id);if(!el)continue;if(el.type==="checkbox")el.checked=keep[id];else el.value=keep[id]}
+  for(const id in det){const el=document.getElementById(id);if(el)el.open=det[id]}
+  if(aid){const el=document.getElementById(aid);if(el){el.focus();try{if(pos!=null)el.setSelectionRange(pos,pos)}catch(e){}}}}
+const liveTab=(...t)=>t.includes(UI.tab)&&!PEEK;
+function liveStart(){if(!cloud?.db||!cloud.db.collection("chronicles").onSnapshot)return;if(LIVE.uid===cloud.id)return;liveStop();LIVE.uid=cloud.id;
+  // seznam kronik
+  LIVE.list=cloud.db.collection("chronicles").onSnapshot(q=>{CH.list=q.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()}));CH.meta={};CH.list.forEach(m=>CH.meta[m.id]=m);
+    CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err="";
+    if(CH.open&&CH.d&&CH.d.meta){if(CH.meta[CH.open])CH.d.meta={...CH.meta[CH.open]};else if(!CH.d.loading)CH.d={err:"Kronika už neexistuje."}}
+    if(liveTab("chron","st","chars"))liveRender()},()=>{});
+  // vlastní postavy: schválení, vyřazení a úpravy od Vypravěče se projeví hned
+  LIVE.own=cloud.col.onSnapshot(q=>{let ch=false,msg="";S.pulled=S.pulled||{};
+    q.docs.forEach(d=>{if(!d.exists||!d.id.startsWith("c_"))return;const r=d.data(),k=d.id,cid=k.slice(2),c=S.chars[cid];if(!c)return;
+      const nc=r.chron||null,nr=r.chronReq||null;
+      if((c.chron||null)!==nc||(c.chronReq||null)!==nr){if(!c.chron&&nc)msg=`${c.name||"Postava"} byla přijata do kroniky ${chName(nc)}`;else if(c.chron&&!nc)msg=`${c.name||"Postava"} už není v kronice`;c.chron=nc;c.chronReq=nr;ch=true}
+      const up=+r.updated||0;
+      if(up>(S.pulled[k]||0)&&up>(S.stamps[k]||0)&&!dirty.has(k)&&!(PEEK&&PEEK.c.id===cid)){let o;try{o=JSON.parse(r.json)}catch(e){return}
+        o.chron=nc;o.chronReq=nr;S.chars[cid]=o;S.stamps[k]=up;S.pulled[k]=up;S.synced[k]=true;ch=true;msg=msg||`Vypravěč upravil postavu ${o.name||""}`}});
+    if(ch){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}if(msg)toast(msg);if(!PEEK)liveRender()}},()=>{})}
+function liveStop(){[LIVE.list,LIVE.own].forEach(f=>{try{f&&f()}catch(e){}});LIVE.list=LIVE.own=null;LIVE.uid=null;chUnlive()}
+// otevřená kronika (Vypravěč/admin): přihlášky, postavy a hráči
+function chLive(chid){chUnlive();if(!cloud.db.collection("chronicles").onSnapshot)return;LIVE.chid=chid;
+  ["requests","chars","members"].forEach(x=>{LIVE.ch.push(cloud.db.collection(`chronicles/${chid}/${x}`).onSnapshot(q=>{if(CH.open!==chid||!CH.d||!CH.d.meta)return;
+    const arr=q.docs.map(d=>({id:d.id,...d.data()}));if(x==="chars"){arr.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));arr.forEach(y=>{if(CH.sel[y.id]===undefined)CH.sel[y.id]=true})}
+    CH.d[x]=arr;if(liveTab("chron"))liveRender()},()=>{}))})}
+function chUnlive(){LIVE.ch.forEach(f=>{try{f()}catch(e){}});LIVE.ch=[];LIVE.chid=null}
 async function chLoadList(){if(!cloud?.db)return;CH.loading=true;
   try{const q=await cloud.db.collection("chronicles").get();CH.list=q.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()}));CH.meta={};CH.list.forEach(m=>CH.meta[m.id]=m);
     CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err=""}
   catch(e){CH.err="Kroniky se nepodařilo načíst – nahrál jsi nová pravidla Firestore?";CH.list=CH.list||[]}
   CH.loading=false;render()}
-async function chOpen(chid){CH.open=chid;CH.d={loading:true};CH.sel={};UI.confirm=null;render();
+async function chOpen(chid){if(LIVE.chid!==chid)chUnlive();CH.open=chid;CH.d={loading:true};if(LIVE.chid!==chid)CH.sel={};UI.confirm=null;render();
   try{const md=await cloud.db.doc("chronicles/"+chid).get();if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
     const d={meta,members:[],chars:[],requests:[]};
     if(chCanManage(meta)){const [m,c,r]=await Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get()));
       d.members=m.docs.map(x=>({id:x.id,...x.data()}));d.chars=c.docs.map(x=>({id:x.id,...x.data()}));d.requests=r.docs.map(x=>({id:x.id,...x.data()}));
       d.chars.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));d.chars.forEach(x=>{if(CH.sel[x.id]===undefined)CH.sel[x.id]=true})}
-    CH.d=d}
+    CH.d=d;if(chCanManage(meta)&&LIVE.chid!==chid)chLive(chid)}
   catch(e){CH.d={err:e.message==="gone"?"Kronika už neexistuje.":"Kroniku se nepodařilo načíst."}}
   render()}
 const chRef=(u,docId)=>cloud.db.doc(`data/users/${u}/${docId}`);
@@ -133,7 +168,7 @@ function chReqBox(m){const free=myFree();
 function vChron(){
   if(!cloud)return `<section class="sec"><div class="sec-h"><h2>Kroniky</h2></div><div class="empty">Kroniky fungují jen po přihlášení.</div></section>`;
   if(CH.open)return vChronOne();
-  if(CH.list===null&&!CH.loading)setTimeout(chLoadList,0);
+  if(CH.list===null&&!CH.loading)setTimeout(chLoadList,0);if(!LIVE.list&&cloud)setTimeout(liveStart,0);
   const L=CH.list||[],me=chMe();
   const mine=L.filter(m=>m.st===me),play=L.filter(m=>m.st!==me&&S.order.some(i=>S.chars[i]?.chron===m.id)),rest=L.filter(m=>!mine.includes(m)&&!play.includes(m));
   const pend=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chronReq);
@@ -146,7 +181,7 @@ function vChron(){
    ${play.length?`<h3 class="chh">Kroniky, kde hraji</h3>${play.map(m=>chCard(m,`<p class="small" style="margin:0 0 8px">Tvoje postavy: ${S.order.map(i=>S.chars[i]).filter(c=>c?.chron===m.id).map(c=>`<b>${esc(c.name||"Bez jména")}</b>`).join(", ")}</p><div class="inline" style="gap:8px;flex-wrap:wrap">${openBtn(m)}${chReqBox(m)}</div>`)).join("")}`:""}
    <h3 class="chh">${mine.length||play.length?"Další kroniky":"Kroniky"}</h3>
    ${rest.length?rest.map(m=>chCard(m,`<div class="inline" style="gap:8px;flex-wrap:wrap">${ST.owner?openBtn(m):""}${chReqBox(m)}</div>`)).join(""):`<p class="small muted">${CH.list===null?"Načítám…":"Zatím tu žádná další kronika není."}</p>`}
-   <details class="card" style="margin-top:16px"${!L.length?" open":""}><summary style="cursor:pointer"><b>Založit novou kroniku</b> <span class="small muted">– staneš se jejím Vypravěčem</span></summary>
+   <details class="card" id="chNewD" style="margin-top:16px"${!L.length?" open":""}><summary style="cursor:pointer"><b>Založit novou kroniku</b> <span class="small muted">– staneš se jejím Vypravěčem</span></summary>
     <label class="field" style="margin-top:10px"><span class="label">Název</span><input type="text" id="chNewName" maxlength="60" placeholder="např. Louny by Night"></label>
     <label class="field" style="margin-top:8px"><span class="label">Popis pro hráče</span><textarea id="chNewDesc" rows="3" maxlength="1500" placeholder="O čem kronika je, kdy se hraje…"></textarea></label>
     <div class="inline" style="margin-top:10px"><button class="btn pri" data-act="chCreate">Založit kroniku</button></div></details></section>`}
@@ -172,7 +207,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
     <div class="inline" style="gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,rgba(127,127,127,.2))"><b>XP vybraným (${sel})</b><input type="number" id="chXpAmt" value="1" step="1" style="width:80px" aria-label="Počet XP"><input type="text" id="chXpNote" placeholder="Za co (např. Sezení 12. 12.)" style="flex:1;min-width:200px" aria-label="Poznámka"><button class="btn pri" data-act="chXp"${UI.busy?" disabled":""}>${UI.busy?"Přidávám…":"Přidat XP"}</button></div>
     <p class="small muted" style="margin:6px 0 0">Záporné číslo XP odebere. Zápis se objeví hráči v Deníku a XP.</p>`:`<p class="small muted">Zatím tu není žádná postava. Pošli hráčům adresu aplikace – v záložce Kroniky se přihlásí a ty přihlášku schválíš.</p>`}
     ${own.length?`<div class="inline" style="gap:8px;flex-wrap:wrap;margin-top:12px"><span class="small">Přidat vlastní postavu:</span><select id="chOwnSel" aria-label="Moje postava">${own.map(c=>`<option value="${esc(c.id)}">${esc(c.name||"Bez jména")}</option>`).join("")}</select><button class="btn sm" data-act="chAddOwn">Přidat</button></div>`:""}</div>
-   <details class="card" style="margin-bottom:12px"><summary style="cursor:pointer"><b>Nastavení kroniky</b></summary>
+   <details class="card" id="chSetD" style="margin-bottom:12px"><summary style="cursor:pointer"><b>Nastavení kroniky</b></summary>
     <label class="field" style="margin-top:10px"><span class="label">Název</span><input type="text" id="chMName" maxlength="60" value="${esc(m.name||"")}"></label>
     <label class="field" style="margin-top:8px"><span class="label">Popis pro hráče</span><textarea id="chMDesc" rows="3" maxlength="1500">${esc(m.desc||"")}</textarea></label>
     <label style="display:flex;gap:10px;margin-top:10px;cursor:pointer"><input type="checkbox" id="chMOpen"${m.open!==false?" checked":""}><span><b>Přijímat přihlášky</b><br><span class="small muted">Vypnuto = kroniku hráči vidí, ale nemohou se přihlásit.</span></span></label>
@@ -181,7 +216,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
    ${soon}</section>`}
 
 Object.assign(A,{
-  chRefresh:()=>chLoadList(),chOpen:t=>chOpen(t.dataset.id),chBack:()=>{CH.open=null;CH.d=null;UI.confirm=null;render();chLoadList()},chReload:()=>chOpen(CH.open),
+  chRefresh:()=>chLoadList(),chOpen:t=>chOpen(t.dataset.id),chBack:()=>{chUnlive();CH.open=null;CH.d=null;UI.confirm=null;render();if(!LIVE.list)chLoadList()},chReload:()=>chOpen(CH.open),
   chReqFor:t=>{CH.reqFor=t.dataset.id||null;render()},chRequest:t=>{const v=document.getElementById("chReqSel")?.value;if(v)chRequest(t.dataset.id,v)},
   chCancelReq:t=>chCancelReq(t.dataset.id),chLeave:t=>chLeave(t.dataset.id),askCh:t=>{UI.confirm=t.dataset.k;render()},
   chApprove:t=>chApprove(t.dataset.id),chReject:t=>chReject(t.dataset.id),chKick:t=>chKick(t.dataset.id),chOpenChar:t=>chOpenChar(t.dataset.id),
