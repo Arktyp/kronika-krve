@@ -64,7 +64,7 @@ Object.assign(A,{
 
 /* ---------- board na TV ---------- */
 const TVB={unsub:null,pub:[],s:null};
-function tvBoard(s){TVB.s=s;const st=document.getElementById("tvStage");if(!st)return;tvStatus("");
+function tvBoard(s){TVB.s=s;const st=document.getElementById("tvStage");if(!st)return;tvStatus("");if(typeof tvMapOff==="function")tvMapOff();
   if(TVS.cur){const old=st.querySelector(".tvitem");if(old){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}TVS.cur=null}
   if(!TVB.unsub)TVB.unsub=WEB.fs.collection(`chronicles/${TVMODE}/npcPub`).onSnapshot(q=>{TVB.pub=q.docs.map(d=>({id:d.id,...d.data()}));tvBoardDraw()},e=>tvStatus("Board nejde načíst ("+(e.code||e.message)+")",true));
   let w=document.getElementById("tvBoardWrap");if(!w){w=document.createElement("div");w.id="tvBoardWrap";w.className="tvboard tvin";w.innerHTML=`<div class="bplane tvplane" id="tvPlane"></div>`;st.appendChild(w)}

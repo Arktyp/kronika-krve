@@ -1,5 +1,5 @@
 rules_version = '2';
-// Kronika krve – pravidla databáze (fáze 2: kroniky, admin, blokace, NPC, TV)
+// Kronika krve – pravidla databáze (fáze 3: kroniky, admin, blokace, NPC, TV, mapy)
 // Vložit celé do Firebase → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -123,6 +123,18 @@ service cloud.firestore {
       }
       // NPC – jen odhalené údaje: čtou hráči kroniky, zapisuje Vypravěč
       match /npcPub/{nid} {
+        allow read: if isST(chid) || isAdmin() || isMember(chid);
+        allow write: if isST(chid) || isAdmin();
+      }
+      // mapy a jejich prvky – úplná verze (skryté prvky, poznámky ST): jen Vypravěč a admin
+      match /maps/{mid} {
+        allow read, write: if isST(chid) || isAdmin();
+      }
+      match /mapItems/{iid} {
+        allow read, write: if isST(chid) || isAdmin();
+      }
+      // odhalené mapy pro hráče
+      match /mapPub/{mid} {
         allow read: if isST(chid) || isAdmin() || isMember(chid);
         allow write: if isST(chid) || isAdmin();
       }

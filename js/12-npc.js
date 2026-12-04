@@ -37,6 +37,8 @@ async function npcSaveNow(){if(!NPCED.data||!CH.open)return;clearTimeout(NPCED.t
     const body={...n};delete body.id;await cloud.db.doc(`chronicles/${chid}/npcs/${n.id}`).set(body);
     if(pub){pub.at=n.firstRev;await pref.set(pub)}else await pref.delete().catch(()=>{});
     if(CH.tv&&CH.tv.kind==="npc"&&CH.tv.npc?.id===n.id)await tvSet({kind:"npc",npc:pub||{id:n.id}});
+    {const i=CH.npcs.findIndex(x=>x.id===n.id);if(i>=0)CH.npcs[i]=clone(n);else CH.npcs.push(clone(n))}
+    if(typeof mapRepublishForNpc==="function")await mapRepublishForNpc(n.id);
     npcStatus("Uloženo")}
   catch(e){NPCED.dirty=true;npcStatus("Uložení se nepovedlo – nahrál jsi nová pravidla Firestore?",true)}}
 function npcStatus(t,bad){const el=document.getElementById("npcState");if(el){el.textContent=t;el.className="need"+(bad?" over":" ok")}}
@@ -44,7 +46,7 @@ function npcTouch(){NPCED.dirty=true;npcStatus("Ukládám…");clearTimeout(NPCE
 async function npcNew(){const id=uid()+uid();NPCED.id=id;NPCED.data={id,name:"",rev:{},created:Date.now()};CH.npcs=[NPCED.data,...CH.npcs];render();await npcSaveNow();document.getElementById("npc_name")?.focus()}
 async function npcDelete(){const n=NPCED.data,chid=CH.open;if(!n)return;UI.confirm=null;
   try{await cloud.db.doc(`chronicles/${chid}/npcPub/${n.id}`).delete().catch(()=>{});await cloud.db.doc(`chronicles/${chid}/npcs/${n.id}`).delete();
-    if(CH.tv?.npc?.id===n.id)await tvSet({kind:"clear"});CH.npcs=CH.npcs.filter(x=>x.id!==n.id);NPCED.id=null;NPCED.data=null;toast("NPC smazáno")}catch(e){toast("Smazání se nepovedlo.")}render()}
+    if(CH.tv?.npc?.id===n.id)await tvSet({kind:"clear"});CH.npcs=CH.npcs.filter(x=>x.id!==n.id);NPCED.id=null;NPCED.data=null;if(typeof mapRepublishForNpc==="function")await mapRepublishAll();toast("NPC smazáno")}catch(e){toast("Smazání se nepovedlo.")}render()}
 function npcSelect(id){if(NPCED.dirty)npcSaveNow();const n=CH.npcs.find(x=>x.id===id);NPCED.id=id;NPCED.data=n?clone(n):null;NPCED.dirty=false;UI.confirm=null;render()}
 function npcRevAll(on){const n=NPCED.data;if(!n)return;const cfg=npcCfg(CH.d?.meta);n.rev=n.rev||{};["img","name",...NPC_CFGABLE].forEach(k=>{if(cfg[k]==="on")n.rev[k]=on});npcSaveNow();render()}
 async function tvSet(o){await cloud.db.doc(`chronicles/${CH.open}/tv/now`).set({...o,at:Date.now()})}
@@ -54,7 +56,7 @@ async function tvClear(){try{await tvSet({kind:"clear"});toast("TV zatemněna")}
 function tvOpenWin(){const w=window.open(location.pathname+"?tv="+encodeURIComponent(CH.open),"kk-tv","width=1280,height=720");if(!w)toast("Prohlížeč okno zablokoval – povol vyskakovací okna pro tuto stránku.")}
 
 // ---------- zobrazení ----------
-function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`],["board","Board postav"]];
+function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const nm=chCanManage(m)?CH.maps.length:CH.mapPub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`],["board","Board postav"],["maps",`Mapy${nm?` (${nm})`:""}`]];
   return `<div class="inline chnav" style="gap:6px;margin:0 0 14px;flex-wrap:wrap">${tabs.map(([k,l])=>`<button class="btn${(UI.chTab||"over")===k?" pri":""}" data-act="chTab" data-v="${k}">${l}</button>`).join("")}
    ${chCanManage(m)?`<span style="margin-left:auto" class="inline"><button class="btn" data-act="tvOpen" title="Otevři na druhé obrazovce nebo na TV">📺 Otevřít TV okno</button><button class="btn ghost" data-act="tvClear">Zatemnit TV</button></span>`:""}</div>`}
 function npcCardPub(o,big){const f=NPC_F.filter(([k])=>k!=="name"&&o[k]);
@@ -76,7 +78,7 @@ function vNpcST(m){const cfg=npcCfg(m),q=lc(UI.npcQ2||""),list=CH.npcs.filter(n=
      <div class="inline" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn pri" data-act="npcProject">📺 Promítnout na TV</button><button class="btn" data-act="npcRevAll" data-on="1">Odhalit vše</button><button class="btn" data-act="npcRevAll" data-on="">Skrýt vše</button>
       <span style="margin-left:auto">${UI.confirm==="npcdel"?`<span class="confirm">Smazat NPC? <button class="btn sm pri" data-act="npcDelete">Smazat</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn ghost" data-act="askCh" data-k="npcdel">Smazat</button>`}</span></div>
      <div class="npcedgrid"><div><div class="npcimg edit">${E.img?imgTag(E.img):NPC_SIL}</div>
-       <div class="npcrow" style="margin-top:8px"><label class="field grow"><span class="label">${T("Portrait","Fotka / obrázek")}</span><input type="url" id="npc_img" data-npc="img" value="${esc(E.img||"")}" placeholder="odkaz z Google Disku"></label>${rev("img")}</div>
+       <div class="npcrow" style="margin-top:8px"><label class="field grow"><span class="label">${T("Portrait","Fotka / obrázek")}</span><input type="text" id="npc_img" data-npc="img" value="${esc(E.img||"")}" placeholder="odkaz z Google Disku"></label>${rev("img")}</div>
        <p class="small muted" style="margin:4px 0 0">Na Google Disku: Sdílet → Kdokoli s odkazem → Kopírovat odkaz.</p>
        ${cfg.imgs!=="off"?`<div class="npcrow" style="margin-top:10px"><label class="field grow"><span class="label">${T("More images","Další obrázky")}</span><textarea id="npc_imgs" data-npc="imgs" rows="2" placeholder="jeden odkaz na řádek">${esc((E.imgs||[]).join("\n"))}</textarea></label>${rev("imgs")}</div>`:""}</div>
       <div>${NPC_F.map(field).join("")}
@@ -90,7 +92,8 @@ function npcCfgBox(m){const cfg=npcCfg(m),lab=k=>k==="imgs"?["More images","Dal�
   return `<div style="margin-top:14px"><b>Údaje NPC</b><p class="small muted" style="margin:2px 0 8px">Jméno a fotka jsou vždy. U ostatních vyber, jestli je používáš a jestli je smíš hráčům odhalit.</p>
    <div class="npccfg">${NPC_CFGABLE.map(k=>`<label class="inline" style="gap:8px"><span class="grow">${T(...lab(k))}</span><select id="chNF_${k}"><option value="on"${cfg[k]==="on"?" selected":""}>lze odhalit hráčům</option><option value="st"${cfg[k]==="st"?" selected":""}>jen pro ST</option><option value="off"${cfg[k]==="off"?" selected":""}>nepoužívat</option></select></label>`).join("")}</div></div>`}
 // po změně nastavení polí přepočítej veřejné verze všech NPC
-async function npcRepublish(chid,m){for(const n of CH.npcs){const pub=npcPubOf(n,m),ref=cloud.db.doc(`chronicles/${chid}/npcPub/${n.id}`);try{if(pub){pub.at=n.firstRev||Date.now();await ref.set(pub)}else await ref.delete()}catch(e){}}}
+async function npcRepublish(chid,m){for(const n of CH.npcs){const pub=npcPubOf(n,m),ref=cloud.db.doc(`chronicles/${chid}/npcPub/${n.id}`);try{if(pub){pub.at=n.firstRev||Date.now();await ref.set(pub)}else await ref.delete()}catch(e){}}
+  if(CH.d)CH.d.meta=m;if(typeof mapRepublishAll==="function")await mapRepublishAll()}
 
 document.addEventListener("input",e=>{const t=e.target;
   if(t.dataset&&t.dataset.npc&&NPCED.data){const k=t.dataset.npc;NPCED.data[k]=k==="imgs"?t.value.split(/\n+/).map(x=>x.trim()).filter(Boolean):t.value;npcTouch();
