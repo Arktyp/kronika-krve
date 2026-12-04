@@ -52,7 +52,7 @@ function fxSmokeAt(r,n=7,dark=1){if(!r||r.width<4)return;const L=document.create
   for(let i=0;i<n;i++){const s=document.createElement("i"),sz=Math.max(r.width,r.height)*(.45+Math.random()*.5);
     s.style.cssText=`left:${r.left+Math.random()*r.width-sz/2}px;top:${r.top+Math.random()*r.height-sz/2}px;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*.08}s;opacity:${dark}`;L.appendChild(s)}
   setTimeout(()=>L.remove(),1300)}
-function fxAppearEl(el,delay=0){if(!el)return;const c=fxS().appear;el.classList.remove("smkin","scanin","goldin","sigilin","ghostin");void el.offsetWidth;el.style.animationDelay=delay+"s";el.classList.add(c);
+function fxAppearEl(el,delay=0){if(!el)return;const c=fxS().appear;el.classList.remove("smkin","scanin","goldin","sigilin","ghostin","arcanein");void el.offsetWidth;el.style.animationDelay=delay+"s";el.classList.add(c);
   if(FX.skin==="gothic")setTimeout(()=>fxSmokeAt(el.getBoundingClientRect(),3,.85),delay*1000)}
 function fxAppearView(){if(!fxOn("appear"))return;const els=[...document.querySelectorAll("#view .pc,#view .card,#view .npccard,#view .hdcard,#view .chcard,#view .npcli,#view .bcard,#view .mapslot")].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}).slice(0,14);
   els.forEach((e,i)=>fxAppearEl(e,i*.03))}
@@ -103,7 +103,7 @@ function fxAfterRender(){const k=fxKey(),prev=FX.key,changed=prev!==null&&prev!=
 /* ---------- nastavení ---------- */
 const FX_NAMES={gothic:{trans:["Krev","při přechodu krev zaleje obsah a steče"],scene:["Kapka krve","vstup z hlavního menu – kapka dopadne a rozlije se"],appear:["Černý kouř","okna a karty se zjevují a mizí v kouři"],del:["Rozpad v prach","mazané věci se rozpadnou na popel"]},
   schrecknet:{trans:["Glitch","obraz se roztrhá na digitální šum"],scene:["Hackerský útok","vstup z menu jako průnik do sítě"],appear:["Skenování","okna a karty načte skenovací paprsek"],del:["Skartace","mazaná data se rozřežou na proužky"]}};
-function fxSettingsCard(){const sk=[["gothic","Gotický spis","tma, lampa, krev (výchozí)"],["elysium","Elysium","Toreador – samet, zlato, svíce"],["tremere","Tremere","kapitula – okultní pečeti, magie"],["hecata","Hecata / Giovanni","za závojem – mlha, kost, duchové"],["schrecknet","SchreckNet","tajný terminál Nosferatu"],["classic","Klasický","původní vzhled podle barevného tématu, bez efektů"]];
+function fxSettingsCard(){const sk=[["gothic","Gotický spis","tma, lampa, krev (výchozí)"],["elysium","Elysium","Toreador – samet, zlato, svíce"],["tremere","Tremere","kapitula – Pyramida, wardy, krvavá magie"],["hecata","Hecata / Giovanni","za závojem – mlha, kost, duchové"],["magic","Magie","runy, fialová záře, grimoár"],["schrecknet","SchreckNet","tajný terminál Nosferatu"],["classic","Klasický","původní vzhled podle barevného tématu, bez efektů"]];
   const nm=FX_NAMES[FX.skin];
   return `<div class="card" style="grid-column:1/-1"><div class="card-h"><span class="label">Styl rozhraní a efekty</span>${fxMobile()?'<span class="small muted" style="margin-left:auto">Na mobilu jsou efekty ve výchozím stavu vypnuté.</span>':""}</div>
    <div class="skinpick">${sk.map(([k,n,d])=>`<button class="skinopt${FX.skin===k?" on":""}" data-act="fxSkin" data-k="${k}"><span class="skinsw sw-${k}"></span><b>${n}</b><span class="small muted">${d}</span></button>`).join("")}</div>
