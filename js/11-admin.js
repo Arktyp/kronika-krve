@@ -39,9 +39,13 @@ async function admMove(u,cid){const sel=document.getElementById("admMv_"+cid);if
 async function admCharChron(u){try{const q=await cloud.db.collection("data/users/"+u).get();const o={};q.docs.forEach(d=>{if(d.id.startsWith("c_"))o[d.id.slice(2)]={chron:d.data().chron||"",chronReq:d.data().chronReq||""}});ADM.cc={u,o};render()}catch(e){}}
 
 function vAdmin(){if(!ST.owner)return "";
-  const sub=[["users","Uživatelé"],["players","Postavy hráčů"],["chron","Kroniky"]];
+  const sub=[["users","Uživatelé"],["players","Postavy hráčů"],["chron","Kroniky"],["set","Nastavení"]];
   const nav=`<div class="inline admnav" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">${sub.map(([k,l])=>`<button class="btn${ADM.view===k?" pri":""}" data-act="admView" data-v="${k}">${l}</button>`).join("")}</div>`;
   if(ADM.view==="players")return nav+vST();
+  if(ADM.view==="set")return nav+`<section class="sec"><div class="sec-h"><h2>Nastavení aplikace</h2></div>
+    <div class="card"><div class="card-h"><span class="label">Mapový podklad</span><span class="small muted" style="margin-left:auto">${MAPCFG.cartoKey?"používá se tmavá mapa CARTO":"používá se OpenStreetMap ztmavený filtrem"}</span></div>
+     <p class="small" style="margin:0 0 8px">Nepovinné. S klíčem od CARTO budou mapy v hezčím tmavém stylu (Dark Matter). Klíč je zdarma a bez registrace: otevři <b>carto.com/basemaps/apikey</b>, vyplň formulář a jako web zadej adresu aplikace. Klíč sem vlož a ulož. Bez klíče mapy fungují dál, jen v jednodušším ztmaveném stylu.</p>
+     <div class="inline" style="gap:8px;flex-wrap:wrap"><input type="text" id="admCarto" value="${esc(MAPCFG.cartoKey)}" placeholder="API klíč CARTO" style="flex:1;min-width:240px"><button class="btn pri" data-act="admCartoSave">Uložit</button></div></div></section>`;
   if(ADM.users===null&&!ADM.loading)setTimeout(admLoad,0);
   if(ADM.view==="chron"){const L=CH.list||[];
     return nav+`<section class="sec"><div class="sec-h"><h2>Všechny kroniky</h2><button class="btn sm" data-act="admRefresh">Obnovit</button></div>
@@ -64,7 +68,8 @@ function vAdmin(){if(!ST.owner)return "";
    ${ADM.users===null?`<p class="muted">Načítám…</p>`:U.length?U.map(row).join(""):`<p class="small muted">Zatím žádní uživatelé.</p>`}</section>`}
 
 Object.assign(A,{
-  admView:t=>{ADM.view=t.dataset.v;UI.confirm=null;render()},admRefresh:()=>admLoad(),
+  admView:t=>{ADM.view=t.dataset.v;UI.confirm=null;render()},
+  admCartoSave:async()=>{const k=(document.getElementById("admCarto")?.value||"").trim();try{await cloud.db.doc("config/maps").set({cartoKey:k,updated:Date.now()});MAPCFG.cartoKey=k;if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}toast(k?"Klíč uložen – mapy použijí CARTO":"Klíč smazán – mapy použijí OpenStreetMap");render()}catch(e){toast("Uložení se nepovedlo.")}},admRefresh:()=>admLoad(),
   admBlock:t=>admBlock(t.dataset.u,true),admUnblock:t=>admBlock(t.dataset.u,false),admRole:t=>admRole(t.dataset.u,!!t.dataset.on),admDelete:t=>admDelete(t.dataset.u),
   admToggle:t=>{ADM.open=ADM.open===t.dataset.u?null:t.dataset.u;if(ADM.open)admCharChron(ADM.open);render()},
   admMove:t=>admMove(t.dataset.u,t.dataset.c),admOpenChar:t=>{ADM.view="players";stOpen(t.dataset.u,t.dataset.c)},

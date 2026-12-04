@@ -13,7 +13,7 @@ function chChip(c){if(!c||c.example)return "";
   if(c.chronReq)return `<span class="chip warnchip" title="Čeká na schválení Vypravěčem">⏳ ${esc(chName(c.chronReq))}</span>`;return ""}
 const myFree=()=>S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example&&!c.chron&&!c.chronReq);
 
-async function chAfterLogin(){if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();return}await chLoadList();liveStart()}
+async function chAfterLogin(){if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();return}if(typeof mapCfgLoad==="function")mapCfgLoad();await chLoadList();liveStart()}
 
 /* ---------- živé aktualizace (bez F5) ---------- */
 const LIVE={uid:null,list:null,own:null,ch:[],chid:null};

@@ -10,6 +10,12 @@ CH.maps=[];CH.mapItems=[];CH.mapPub=[];
 const MAPPEND=new Set();
 function keepPending(fresh,old){const ids=new Set(fresh.map(x=>x.id));old.forEach(x=>{if(MAPPEND.has(x.id)){if(ids.has(x.id))MAPPEND.delete(x.id);else fresh.push(x)}});return fresh}
 const hasL=()=>typeof L!=="undefined";
+// mapový podklad: s klíčem CARTO (Administrace → Nastavení) tmavý Dark Matter, bez klíče OpenStreetMap ztmavený filtrem
+const MAPCFG={cartoKey:"",loaded:false};
+async function mapCfgLoad(){const fs=typeof WEB!=="undefined"&&WEB.fs;if(!fs)return;try{const d=await fs.doc("config/maps").get();MAPCFG.cartoKey=d.exists?String(d.data().cartoKey||"").trim():""}catch(e){}MAPCFG.loaded=true}
+function mapTiles(map,el){const k=MAPCFG.cartoKey;el.classList.toggle("mapdark",!k);
+  if(k)return L.tileLayer("https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}{r}.png?key="+encodeURIComponent(k),{maxZoom:20,attribution:"&copy; OpenStreetMap &copy; CARTO"}).addTo(map);
+  return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(map)}
 const mapImgUrl=u=>driveImg(u).replace(/sz=w\d+/,"sz=w3000");
 
 // ---------- viditelnost ----------
@@ -72,8 +78,7 @@ function mapMount(){const slot=document.getElementById("mapSlot");if(!slot||!has
 function mapBuild(src){if(MAPS.map){MAPS.map.remove();MAPS.map=null}const el=MAPS.el;el.innerHTML="";MAPS.mapId=src.id;MAPS.base=src.kind;MAPS.imgUrl=src.img;
   if(src.kind==="image"){const w=src.w||1000,h=src.h||1000,b=[[0,0],[h,w]];MAPS.map=L.map(el,{crs:L.CRS.Simple,minZoom:-4,maxZoom:3,zoomSnap:.25,attributionControl:false});
     if(src.img)L.imageOverlay(mapImgUrl(src.img),b).addTo(MAPS.map);MAPS.map.fitBounds(b)}
-  else{MAPS.map=L.map(el,{zoomSnap:.5}).setView(src.center||[50.3568,13.7967],src.zoom||14);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:20,subdomains:"abcd",attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(MAPS.map)}
+  else{MAPS.map=L.map(el,{zoomSnap:.5}).setView(src.center||[50.3568,13.7967],src.zoom||14);mapTiles(MAPS.map,el)}
   MAPS.group=L.layerGroup().addTo(MAPS.map);MAPS.tmp=L.layerGroup().addTo(MAPS.map);
   MAPS.map.on("click",mapClick);MAPS.map.on("dblclick",e=>{if(["area","line"].includes(MAPS.mode)){L.DomEvent.stop(e);mapFinish()}});
   MAPS.map.on("moveend zoomend",()=>mapTv());MAPS.map.doubleClickZoom.disable()}
@@ -121,7 +126,7 @@ function vMapsPl(m){const L0=CH.mapPub;if(MAPS.sel&&!L0.find(x=>x.id===MAPS.sel)
      ${mp&&mp.layers.length>1?`<div style="margin-top:12px"><span class="label">Vrstvy</span>${mp.layers.map(l=>`<label class="inline mlay"><input type="checkbox" data-act="mapHide" data-id="${esc(l.id)}"${MAPS.hideLayers[l.id]?"":" checked"}><span class="mdot" style="background:${esc(l.color)}"></span>${esc(l.name)}</label>`).join("")}</div>`:""}</div>
     <div class="mapmain"><div id="mapSlot" class="mapslot"></div>${op?`<div class="mapcard">${placeCard(op,false,CH.pub)}<button class="btn sm ghost" data-act="mapClose" style="margin-top:8px">Zavřít</button></div>`:""}</div></div>
     <p class="small muted" style="margin-top:6px">Klikni na místo na mapě pro podrobnosti. Vidíš jen to, co vám Vypravěč odhalil.</p>`:`<div class="empty">Vypravěč vám zatím žádnou mapu neukázal.</div>`}
-function vMapsST(m){const mp=mapCur(),it=itemCur();if(MAPS.sel&&!mp)MAPS.sel=null;if(!MAPS.sel&&CH.maps.length){MAPS.sel=CH.maps[0].id}
+function vMapsST(m){if(MAPS.sel&&!mapCur())MAPS.sel=null;if(!MAPS.sel&&CH.maps.length){MAPS.sel=CH.maps[0].id}const mp=mapCur(),it=itemCur();
   const lays=mp?.layers||[],pub=mp?mapPubOf(mp,m):null,cfg=npcCfg(m);
   const side=`<div class="mapside"><div class="inline" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm pri" data-act="mapNew" data-k="geo">+ Mapa města</button><button class="btn sm" data-act="mapNew" data-k="image">+ Z obrázku</button></div>
     ${CH.maps.map(x=>`<button class="npcli${x.id===MAPS.sel?" cur":""}" data-act="mapSel" data-id="${esc(x.id)}"><b class="grow" style="text-align:left">${esc(x.name)}</b><span class="chip${x.rev?" chron":""}">${x.rev?"hráči vidí":"skryto"}</span></button>`).join("")||'<p class="small muted">Zatím žádná mapa.</p>'}
@@ -198,7 +203,7 @@ function tvMapBuild(){const st=document.getElementById("tvStage"),p=TVM.pub;if(!
   if(!w){w=document.createElement("div");w.id="tvMapWrap";w.className="tvmap tvin";st.prepend(w)}w.innerHTML="";TVM.kind=p.kind;TVM.img=p.img;
   const opt={zoomControl:false,attributionControl:p.kind!=="image",dragging:false,scrollWheelZoom:false,doubleClickZoom:false,keyboard:false,zoomSnap:0};
   if(p.kind==="image"){TVM.map=L.map(w,{...opt,crs:L.CRS.Simple,minZoom:-5});const b=[[0,0],[p.h,p.w]];if(p.img)L.imageOverlay(mapImgUrl(p.img),b).addTo(TVM.map);TVM.map.fitBounds(b)}
-  else{TVM.map=L.map(w,opt).setView(p.center,p.zoom);L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:20,subdomains:"abcd",attribution:"&copy; OpenStreetMap &copy; CARTO"}).addTo(TVM.map)}
+  else{TVM.map=L.map(w,opt).setView(p.center,p.zoom);mapTiles(TVM.map,w)}
   TVM.group=L.layerGroup().addTo(TVM.map);tvMapView()}
 function tvMapDraw(){if(!TVM.map||!TVM.pub)return;TVM.group.clearLayers();(TVM.pub.items||[]).forEach(it=>{const c=it.color||"#d72638";let l;
   if(it.type==="pin")l=L.marker(it.pts[0],{icon:pinIcon(c)});else if(it.type==="label")l=L.marker(it.pts[0],{icon:labelIcon(it.name,c)});else if(it.type==="area")l=L.polygon(it.pts,{color:c,weight:2,fillOpacity:.22});else l=L.polyline(it.pts,{color:c,weight:4});

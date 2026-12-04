@@ -478,3 +478,5 @@ html.tvmode .wrap{display:none}
 .mapcanvas .leaflet-control-attribution a{color:#cbb7b5}
 .leaflet-tooltip{background:#120a0b;color:#efe3e1;border:1px solid #5a1a22}
 .leaflet-tooltip-top:before{border-top-color:#5a1a22}
+/* mapa bez klíče CARTO: OpenStreetMap ztmavený do nočního stylu */
+.mapdark .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.78) contrast(.92) saturate(.35)}

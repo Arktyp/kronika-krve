@@ -13,7 +13,7 @@ function tvMount(){if(document.getElementById("tv"))return;const el=document.cre
   el.addEventListener("mousemove",show);show()}
 if(TVMODE){document.documentElement.classList.add("tvmode");document.title="Kronika krve – TV";tvMount()}
 // spouští se hned po přihlášení (z webBoot), používá přímo Firestore
-function tvStart(){if(TVS.on)return;const fs=typeof WEB!=="undefined"&&WEB.fs;if(!fs){tvStatus("Firebase není dostupný.",true);return}TVS.on=true;tvMount();
+function tvStart(){if(TVS.on)return;const fs=typeof WEB!=="undefined"&&WEB.fs;if(!fs){tvStatus("Firebase není dostupný.",true);return}TVS.on=true;tvMount();if(typeof mapCfgLoad==="function")mapCfgLoad();
   tvStatus("Připojuji se ke kronice…");
   fs.doc("chronicles/"+TVMODE).get().then(d=>{const t=document.getElementById("tvTitle");if(!d.exists){tvStatus("Kronika neexistuje – otevři TV okno znovu z kroniky.",true);return}if(t)t.textContent=d.data().name||"Kronika krve";if(!TVS.cur)tvStatus("Čekám na Vypravěče…")})
     .catch(e=>tvStatus("Ke kronice nemáš přístup ("+(e.code||e.message)+"). Přihlas se účtem Vypravěče.",true));
