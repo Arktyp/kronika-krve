@@ -418,3 +418,4 @@ html.tvmode .wrap{display:none}
 .tvl{font-family:"Cinzel",serif;font-size:.6em;letter-spacing:.15em;text-transform:uppercase;color:#d72638}
 .tvdesc{font-family:"Cormorant Garamond",serif;font-size:clamp(1.1rem,1.7vw,1.8rem);line-height:1.4;margin-top:3vh;opacity:.9;white-space:pre-wrap;max-height:30vh;overflow:hidden}
 @media (max-aspect-ratio:1/1){.tvnpc{flex-direction:column;text-align:center}.tvfields div{justify-content:center}.tvport{width:min(60vw,45vh)}}
+.tvwait.err{opacity:.9;color:#ff8a95;font-family:inherit;letter-spacing:0;padding:0 8vw}

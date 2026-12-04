@@ -51,7 +51,7 @@ function webBoot(){
   try{WEB.fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
   setStatus("busy","Přihlašuji…");
   WEB.auth.onAuthStateChanged(async u=>{
-    if(!u){showLogin();setStatus("local","Nepřihlášen");return}
+    if(!u){showLogin(typeof TVMODE!=="undefined"&&TVMODE?"TV okno: přihlas se účtem Vypravěče této kroniky.":"");if(typeof tvStatus==="function")tvStatus("");setStatus("local","Nepřihlášen");return}
     hideLogin();WEB.user=u;
     // jiný účet na stejném počítači → začni s čistou místní pamětí
     let prev=null;try{prev=localStorage.getItem(LKEY+"-uid")}catch(e){}
@@ -60,6 +60,8 @@ function webBoot(){
     window.claude={use:async n=>n==="db"?fbAdapter():n==="user"?fbUser(u):null};
     // zablokovaný účet (admin ho smazal nebo zablokoval) → dál nepouštět
     if(!STORYTELLER_UIDS.includes(u.uid)){try{const b=await WEB.fs.doc("blocked/"+u.uid).get();if(b.exists){showBlocked(u);return}}catch(e){}}
+    // TV okno: jen promítání, postavy se nenačítají
+    if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();return}
     try{await WEB.fs.doc("users/"+u.uid).set({name:u.displayName||"",email:u.email||"",lastSeen:Date.now()},{merge:true})}catch(e){}
     await initCloud();addLogout(u);render();addVerifyBar(u)})}
 function showBlocked(u){try{localStorage.removeItem(LKEY)}catch(e){}let el=document.getElementById("fbLogin");if(!el){el=document.createElement("div");el.id="fbLogin";document.body.appendChild(el)}
