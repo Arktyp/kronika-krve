@@ -19,7 +19,7 @@ function render(){
   if(UI.tab==="st"&&!ST.owner)UI.tab="chars";
   if(PEEK&&!["sheet","play","log"].includes(UI.tab))UI.tab="sheet";
   if(UI.tab==="chron"&&!(typeof WEB!=="undefined"&&WEB.on))UI.tab="chars";
-  v.innerHTML=(PEEK?peekBar():"")+({chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,io:vIO,st:vAdmin})[UI.tab]();
+  v.innerHTML=(PEEK?peekBar():"")+({home:vHome,set:vSet,chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,io:vIO,st:vAdmin})[UI.tab]();
   applyCollapse();applyLock();applyMaxLen();
   document.getElementById("buy").innerHTML=buyBar();document.body.style.paddingBottom=UI.buy?"140px":"";
   UI.fresh=false;
@@ -42,7 +42,7 @@ async function setPortrait(id,file){const c=PEEK&&PEEK.c.id===id?PEEK.c:S.chars[
     const cv=document.createElement("canvas");cv.width=S0;cv.height=S0;const g=cv.getContext("2d");g.fillStyle="#1a1414";g.fillRect(0,0,S0,S0);g.drawImage(img,sx,sy,side,side,0,0,S0,S0);URL.revokeObjectURL(url);
     c.portrait=cv.toDataURL("image/jpeg",.84);touch("c_"+c.id);render();toast("Obrázek uložen")}catch(e){toast("Obrázek se nepodařilo načíst.")}}
 function applyTheme(v){const r=document.documentElement;if(!v||v==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",v);const sel=document.getElementById("themeSel");if(sel&&sel.value!==(v||"auto"))sel.value=v||"auto"}
-(function(){let v="auto";try{v=localStorage.getItem(LKEY+"-theme")||"auto"}catch(e){}applyTheme(v);const sel=document.getElementById("themeSel");if(sel){sel.value=v;sel.addEventListener("change",()=>{try{localStorage.setItem(LKEY+"-theme",sel.value)}catch(e){}applyTheme(sel.value)})}})();
+(function(){let v="dark";try{v=localStorage.getItem(LKEY+"-theme")||"dark"}catch(e){}applyTheme(v);const sel=document.getElementById("themeSel");if(sel){sel.value=v;sel.addEventListener("change",()=>{try{localStorage.setItem(LKEY+"-theme",sel.value)}catch(e){}applyTheme(sel.value)})}})();
 // popis postavy (4. strana listu)
 const PROF=[["civil","Občanské jméno","Civil name"],["sect","Sekta","Sect"],["trueAge","Skutečný věk","True Age"],["apparentAge","Zdánlivý věk","Apparent Age"],["dob","Datum narození","Date of Birth"],["dod","Datum smrti","Date of Death"],["gender","Pohlaví","Gender"],["ethnicity","Etnicita","Race"],["nationality","Národnost","Nationality"],["hair","Vlasy","Hair"],["eyes","Oči","Eyes"],["height","Výška","Height"],["weight","Váha","Weight"],["build","Postava","Build"]];
 const profV=(c,en)=>{const P=c.profile||{},f=PROF.find(x=>x[2]===en);let v=f?P[f[0]]:"";if(en==="Date of Death"&&!v)v=c.embrace||"";return v||""};
