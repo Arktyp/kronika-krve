@@ -59,6 +59,7 @@ function vHome(){const chars=S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example)
    <header class="hubhead"><div class="hubtitle">Kronika krve</div><div class="hubsub">Vampire: The Masquerade${who?` · <span>${esc(who)}</span>`:""}</div></header>
    <div class="hubgrid">${tiles.join("")}</div>
    <footer class="hubfoot"><span>${esc(document.getElementById("status")?.innerText||"")}</span><span class="grow"></span>
+    ${typeof FX!=="undefined"?`<span class="skinbar"><span class="skinlab">Styl</span>${[["gothic","Gotický spis"],["elysium","Elysium"],["tremere","Tremere"],["hecata","Hecata / Giovanni"],["schrecknet","SchreckNet"],["classic","Klasický"]].map(([k,n])=>`<button class="skinmini sw-${k}${FX.skin===k?" on":""}" data-act="fxSkin" data-k="${k}" title="${n}" aria-label="Styl ${n}"></button>`).join("")}<span class="skinname">${esc(({gothic:"Gotický spis",elysium:"Elysium",tremere:"Tremere",hecata:"Hecata / Giovanni",schrecknet:"SchreckNet",classic:"Klasický"})[FX.skin]||"")}</span></span>`:""}
     <button class="btn sm ghost" data-act="hubSnd" title="Zvuky menu">${HUB.snd?"🔊 zvuky zapnuté":"🔈 zvuky vypnuté"}</button>
     ${typeof WEB!=="undefined"&&WEB.user?`<button class="btn sm ghost" data-act="fbLogout">Odhlásit</button>`:""}<span class="hubver">${esc(document.querySelector(".ver")?.textContent||"")}</span></footer></div>`}
 

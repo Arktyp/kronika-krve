@@ -891,3 +891,17 @@ html[data-skin="hecata"] .btn.pri{background:linear-gradient(180deg,#2c4f4d,#122
 .soulclone{animation:soulup 1.6s ease-out .2s both}
 @keyframes soulup{0%{opacity:0;filter:grayscale(1) brightness(1.8) blur(1px)}20%{opacity:.55}100%{opacity:0;transform:translateY(-140px) scale(1.06);filter:grayscale(1) brightness(2.2) blur(6px)}}
 .nomotion html[data-skin="tremere"] #bgfx::after{animation:none}
+/* výběr stylu přímo v hlavním menu (patička) */
+.skinbar{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid rgba(var(--acc-rgb),.25);border-radius:20px;background:rgba(0,0,0,.35)}
+.skinlab{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-right:2px}
+.skinmini{width:22px;height:22px;border-radius:50%;padding:0;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.skinmini:hover{transform:scale(1.18)}
+.skinmini.on{box-shadow:0 0 0 2px #000,0 0 0 4px rgba(var(--acc-rgb),.9),0 0 12px rgba(var(--acc-rgb),.8)}
+.skinname{font-size:.78rem;margin-left:4px;color:var(--ink-h,#efe3e1)}
+html[data-skin="schrecknet"] .skinbar{border-radius:0;border-color:var(--line)}html[data-skin="schrecknet"] .skinmini{border-radius:0}
+@media (max-width:520px){.skinname{display:none}.hubfoot{justify-content:center}}
+/* záložky: na počítači se zalomí do dalšího řádku místo posuvníku; SchreckNet kompaktnější */
+@media (min-width:701px){nav.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:4px}}
+html[data-skin="schrecknet"] nav.tabs{gap:0}
+html[data-skin="schrecknet"] nav.tabs button{font-size:1.05rem;padding:6px 7px;letter-spacing:.02em}
+html[data-skin="schrecknet"] nav.tabs button::before{content:"["}html[data-skin="schrecknet"] nav.tabs button::after{content:"]"}
