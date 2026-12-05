@@ -25,7 +25,7 @@ function npcPubOf(n,m){const cfg=npcCfg(m),r=n.rev||{},o={id:n.id};let any=false
 function npcLive(chid,manage){const col=x=>cloud.db.collection(`chronicles/${chid}/${x}`);if(!col("npcPub").onSnapshot)return;
   if(manage){LIVE.ch.push(col("npcs").onSnapshot(q=>{if(CH.open!==chid)return;CH.npcs=q.docs.map(d=>({id:d.id,...d.data()})).sort(npcSort);
       if(NPCED.id&&!NPCED.dirty){const n=CH.npcs.find(x=>x.id===NPCED.id);if(n)NPCED.data=clone(n)}if(liveTab("chron")&&(UI.chTab==="npc"||UI.chTab==="board"))liveRender()},()=>{}));
-    LIVE.ch.push(cloud.db.doc(`chronicles/${chid}/tv/now`).onSnapshot(d=>{if(CH.open!==chid)return;CH.tv=d.exists?d.data():null;if(liveTab("chron")&&UI.chTab==="npc")liveRender()},()=>{}))}
+    LIVE.ch.push(cloud.db.doc(`chronicles/${chid}/tv/now`).onSnapshot(d=>{if(CH.open!==chid)return;CH.tv=d.exists?d.data():null;if(typeof mapTvSync==="function")mapTvSync();if(liveTab("chron")&&UI.chTab==="npc")liveRender()},()=>{}))}
   else LIVE.ch.push(col("npcPub").onSnapshot(q=>{if(CH.open!==chid)return;const old=new Set(CH.pub.map(x=>x.id));CH.pub=q.docs.map(d=>({id:d.id,...d.data()})).sort(npcSort);
     const nw=CH.pub.filter(x=>!old.has(x.id));if(CH.pubInit&&nw.length)toast(`Nová postava v kronice: ${nw.map(x=>x.name||"Neznámý").join(", ")}`);CH.pubInit=true;
     if(liveTab("chron"))liveRender()},()=>{}))}

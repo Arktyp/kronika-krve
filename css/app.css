@@ -1137,3 +1137,5 @@ body:has(#musBar:not([hidden])) main,body:has(#musBar:not([hidden])) #view{paddi
 .bglab{position:absolute;left:0;width:calc(8 * 174px - 24px);font-family:var(--h-font,inherit);font-size:26px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);border-bottom:1px solid rgba(var(--acc-rgb,160,20,30),.35);padding-bottom:4px;pointer-events:none}
 .bglab.sub{font-size:18px;color:inherit;opacity:.75;border-bottom-style:dashed}
 .bmode{gap:0}.bmode .btn{border-radius:0}.bmode .btn:first-child{border-radius:6px 0 0 6px}.bmode .btn:last-child{border-radius:0 6px 6px 0}
+.tvtip.on{font-size:1.35rem;border-color:var(--acc);box-shadow:0 0 18px rgba(var(--acc-rgb,160,20,30),.55)}
+.mpin.sel svg{filter:drop-shadow(0 0 6px rgba(255,255,255,.7));transform:scale(1.25);transform-origin:50% 100%}

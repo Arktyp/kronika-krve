@@ -95,7 +95,7 @@ function mapDraw(){if(!MAPS.map||!MAPS.group)return;MAPS.group.clearLayers();con
     else if(it.type==="label"){lyr=L.marker(it.pts[0],{icon:labelIcon(it.name,c,dim,sel),draggable:manage&&MAPS.mode==="select"});if(manage)lyr.on("dragend",e=>{const p=e.target.getLatLng();it.pts=[[p.lat,p.lng]];itemSave(it)})}
     else if(it.type==="area")lyr=L.polygon(it.pts,{color:c,weight:sel?4:2,fillOpacity:dim?.08:.22,opacity:dim?.5:.9,dashArray:dim?"6 6":null});
     else lyr=L.polyline(it.pts,{color:c,weight:sel?6:4,opacity:dim?.5:.9,dashArray:dim?"6 8":null});
-    if(it.name&&it.type!=="label")lyr.bindTooltip(esc(it.name),{direction:"top",sticky:it.type!=="pin"});
+    if(it.name&&it.type!=="label")lyr.bindTooltip(esc(it.name),{direction:"top",sticky:it.type!=="pin",offset:it.type==="pin"?[0,-34]:[0,0]});
     lyr.on("click",e=>{L.DomEvent.stopPropagation(e);if(MAPS.mode!=="select")return mapClick(e);mapOpenItem(it.id)});lyr.addTo(MAPS.group)});
   // úprava bodů vybraného území / čáry
   if(manage&&MAPS.edit){const it=itemCur();if(it&&(it.type==="area"||it.type==="line"))it.pts.forEach((p,i)=>{const v=L.marker(p,{draggable:true,icon:L.divIcon({className:"mvert",iconSize:[12,12]})});
@@ -104,17 +104,17 @@ function mapDraw(){if(!MAPS.map||!MAPS.group)return;MAPS.group.clearLayers();con
 function mapDrawTmp(){if(!MAPS.tmp)return;MAPS.tmp.clearLayers();const d=MAPS.draft;if(!d.length)return;
   if(MAPS.mode==="area"&&d.length>1)L.polygon(d,{color:"#fff",weight:2,dashArray:"4 4",fillOpacity:.1}).addTo(MAPS.tmp);else if(d.length>1)L.polyline(d,{color:"#fff",weight:3,dashArray:"4 4"}).addTo(MAPS.tmp);
   d.forEach(p=>L.circleMarker(p,{radius:4,color:"#fff"}).addTo(MAPS.tmp))}
-function mapClick(e){const manage=chCanManage(CH.d?.meta);if(!manage)return;const p=[e.latlng.lat,e.latlng.lng];
+function mapClick(e){const manage=chCanManage(CH.d?.meta);if(!manage){if(MAPS.open){MAPS.open=null;render()}return}const p=[e.latlng.lat,e.latlng.lng];
   if(MAPS.mode==="pin"||MAPS.mode==="label"){itemAdd(MAPS.mode,[p]);return}
   if(MAPS.mode==="area"||MAPS.mode==="line"){MAPS.draft.push(p);mapDrawTmp();const b=document.getElementById("mapFinish");if(b)b.disabled=MAPS.draft.length<(MAPS.mode==="area"?3:2);return}
-  if(MAPS.item){MAPS.item=null;MAPS.edit=false;render()}}
+  if(MAPS.item||MAPS.open){MAPS.item=null;MAPS.open=null;MAPS.edit=false;render();mapTv(true)}}
 function mapFinish(){const need=MAPS.mode==="area"?3:2;if(MAPS.draft.length<need){toast(`Potřebuješ aspoň ${need} body.`);return}itemAdd(MAPS.mode,MAPS.draft.slice())}
-function mapOpenItem(id){if(MAPS.dirty)itemSave(itemCur());const manage=chCanManage(CH.d?.meta);if(manage){MAPS.item=id;MAPS.edit=false}MAPS.open=id;render();if(manage)mapTv(true)}
+function mapOpenItem(id){if(MAPS.dirty)itemSave(itemCur());const manage=chCanManage(CH.d?.meta);if(MAPS.open===id&&!MAPS.edit){MAPS.open=null;if(manage)MAPS.item=null;render();if(manage)mapTv(true);return}if(manage){MAPS.item=id;MAPS.edit=false}MAPS.open=id;render();if(manage)mapTv(true)}
 // TV: pošli výřez a otevřené místo
-function mapTv(now){if(!MAPS.tv||!MAPS.map||!CH.open||!chCanManage(CH.d?.meta))return;clearTimeout(MAPS.tvT);const send=()=>{if(!MAPS.map)return;const b=MAPS.map.getBounds(),mp=mapCur();if(!mp)return;
+function mapTv(now){if(!MAPS.tv||!MAPS.map||!CH.open||!chCanManage(CH.d?.meta))return;if(Date.now()-(MAPS.syncT||0)<1500)return;clearTimeout(MAPS.tvT);const send=()=>{if(!MAPS.map)return;const b=MAPS.map.getBounds(),mp=mapCur();if(!mp)return;
     const pub=mapPubOf(mp,CH.d?.meta);if(!pub){tvSet({kind:"clear"}).catch(()=>{});if(MAPS.warned!==mp.id){MAPS.warned=mp.id;toast("Mapa je pro hráče skrytá, proto se na TV neukáže. Odhal ji vlevo („mapa je skrytá“).")}return}MAPS.warned=null;const op=MAPS.open&&pub.items.find(x=>x.id===MAPS.open);
     let npc=null;if(op&&op.npc){const n=CH.npcs.find(x=>x.id===op.npc);npc=n?npcPubOf(n,CH.d?.meta):null}
-    tvSet({kind:"map",mid:mp.id,bounds:{s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()},open:op?{...op,npcPub:npc}:null}).catch(()=>{})};
+    tvSet({kind:"map",names:!!MAPS.tvNames,mid:mp.id,bounds:{s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()},open:op?{...op,npcPub:npc}:null}).catch(()=>{})};
   if(now)send();else MAPS.tvT=setTimeout(send,400)}
 
 // ---------- zobrazení ----------
@@ -143,7 +143,7 @@ function vMapsST(m){if(MAPS.sel&&!mapCur())MAPS.sel=null;if(!MAPS.sel&&CH.maps.l
       <div style="margin-top:12px">${UI.confirm==="mapdel"?`<span class="confirm">Smazat mapu i se všemi prvky? <button class="btn sm pri" data-act="mapDelete">Smazat</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn sm ghost" data-act="askCh" data-k="mapdel">Smazat mapu…</button>`}</div></div>`:""}</div>`;
   const tools=mp?`<div class="inline btool" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${[["select","↖ Výběr"],["pin",MAP_TYPES.pin],["area",MAP_TYPES.area],["line",MAP_TYPES.line],["label",MAP_TYPES.label]].map(([k,l])=>`<button class="btn sm${MAPS.mode===k?" pri":""}" data-act="mapMode" data-k="${k}">${l}</button>`).join("")}
      ${["area","line"].includes(MAPS.mode)?`<button class="btn sm pri" id="mapFinish" data-act="mapFinish"${MAPS.draft.length<(MAPS.mode==="area"?3:2)?" disabled":""}>Dokončit</button><button class="btn sm ghost" data-act="mapMode" data-k="select">Zrušit</button>`:""}
-     <span style="margin-left:auto" class="inline"><label class="revt${MAPS.tv?" on":""}" style="min-width:0"><input type="checkbox" data-act="mapTvT"${MAPS.tv?" checked":""}><span>📺 TV sleduje můj pohled</span></label></span></div>${MAPS.tv&&!mp.rev?`<p class="note" style="margin:0 0 8px">Mapa je pro hráče skrytá – na TV se neukáže, dokud ji neodhalíš.</p>`:""}
+     <span style="margin-left:auto" class="inline"><label class="revt${MAPS.tv?" on":""}" style="min-width:0"><input type="checkbox" data-act="mapTvT"${MAPS.tv?" checked":""}><span>📺 TV sleduje můj pohled</span></label>${MAPS.tv?`<label class="revt${MAPS.tvNames?" on":""}" style="min-width:0;margin-left:6px" title="Vypnuto: na TV jsou jen špendlíky, název se ukáže jen u vybraného místa"><input type="checkbox" data-act="mapTvNames"${MAPS.tvNames?" checked":""}><span>🏷 Názvy na TV</span></label>`:""}</span></div>${MAPS.tv&&!mp.rev?`<p class="note" style="margin:0 0 8px">Mapa je pro hráče skrytá – na TV se neukáže, dokud ji neodhalíš.</p>`:""}
      <p class="small muted" style="margin:0 0 6px">${MAPS.mode==="pin"?"Klikni do mapy, kam dát špendlík.":MAPS.mode==="label"?"Klikni do mapy, kam dát popisek.":MAPS.mode==="area"?"Klikej body území, dvojklik nebo Dokončit uzavře plochu.":MAPS.mode==="line"?"Klikej body čáry, dvojklik nebo Dokončit.":"Klikni na prvek pro úpravu. Špendlíky a popisky jde přetáhnout."}${!mp.rev?" <b>Mapa je zatím pro hráče skrytá.</b>":""}</p>`:"";
   const ed=it?`<div class="card mapeditor"><div class="inline" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><b class="grow">${esc(MAP_TYPES[it.type])}${it.name?": "+esc(it.name):""}</b><span id="mapState" class="need ok">Uloženo</span></div>
      <div class="npcedgrid" style="grid-template-columns:1fr 1fr"><div>
@@ -173,7 +173,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.dataset)return;
     it[k]=t.value;itemTouch();if(k==="name")mapDraw()}
   else if(t.dataset.mp){const mp=mapCur();if(!mp)return;mp[t.dataset.mp]=t.value;clearTimeout(MAPS.mt);MAPS.mt=setTimeout(()=>mapSave(mp),700)}
   else if(t.dataset.ml){const mp=mapCur();if(!mp)return;const l=mp.layers.find(x=>x.id===t.dataset.id);if(!l)return;l[t.dataset.ml]=t.value;clearTimeout(MAPS.mt);MAPS.mt=setTimeout(()=>{mapSave(mp);mapDraw()},500)}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&MAPS.mode!=="select"&&UI.chTab==="maps"){MAPS.mode="select";MAPS.draft=[];render()}});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||UI.chTab!=="maps")return;if(MAPS.mode!=="select"){MAPS.mode="select";MAPS.draft=[];render()}else if((MAPS.open||MAPS.item)&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){A.mapClose()}});
 Object.assign(A,{
   mapNew:t=>mapNew(t.dataset.k),mapSel:t=>{if(MAPS.dirty)itemSave(itemCur());MAPS.sel=t.dataset.id;MAPS.item=null;MAPS.open=null;MAPS.edit=false;MAPS.mode="select";MAPS.draft=[];render();setTimeout(()=>mapTv(true),300)},
   mapMode:t=>{MAPS.mode=t.dataset.k;MAPS.draft=[];MAPS.edit=false;render()},mapFinish:()=>mapFinish(),mapDelete:()=>mapDelete(),mapItemDel:()=>itemDelete(),
@@ -189,6 +189,7 @@ Object.assign(A,{
   mapSearch:()=>mapSearch(),mapView:()=>{const mp=mapCur();if(!mp||!MAPS.map)return;const c=MAPS.map.getCenter();mp.center=[c.lat,c.lng];mp.zoom=MAPS.map.getZoom();mapSave(mp);toast("Výchozí výřez uložen")},
   mapImg:()=>{const mp=mapCur(),u=(document.getElementById("mp_img")?.value||"").trim();if(!mp||!u)return;const im=new Image();im.referrerPolicy="no-referrer";
     im.onload=()=>{mp.img=u;mp.w=im.naturalWidth;mp.h=im.naturalHeight;mapSave(mp).then(()=>{MAPS.mapId=null;render()});toast("Obrázek mapy načten")};im.onerror=()=>toast("Obrázek se nenačetl – je sdílený pro kohokoli s odkazem?");im.src=mapImgUrl(u)},
+  mapTvNames:t=>{MAPS.tvNames=!!t.checked;render();mapTv(true)},
   mapTvT:t=>{MAPS.tv=!!t.checked;if(MAPS.tv&&typeof BOARD!=="undefined")BOARD.tv=false;render();if(MAPS.tv){setTimeout(()=>mapTv(true),100);toast("TV teď sleduje tvou mapu")}else tvClear()},
   mapNpc:t=>{const id=t.dataset.id;if(chCanManage(CH.d?.meta)){UI.chTab="npc";npcSelect(id)}else{UI.npcView=id;UI.chTab="npc";render()}}});
 
@@ -197,7 +198,7 @@ const TVM={map:null,mid:null,unsub:null,pub:null,s:null,group:null};
 function tvMap(s){TVS.shown=true;TVM.s=s;const st=document.getElementById("tvStage");if(!st||!hasL())return;tvStatus("");
   if(TVS.cur){const old=st.querySelector(".tvitem:not(.tvdet)");if(old){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}TVS.cur=null}
   if(TVM.mid!==s.mid){tvMapOff(true);TVM.mid=s.mid;TVM.unsub=WEB.fs.doc(`chronicles/${TVMODE}/mapPub/${s.mid}`).onSnapshot(d=>{TVM.pub=d.exists?d.data():null;tvMapBuild();tvMapDraw()},e=>tvStatus("Mapu nejde načíst ("+(e.code||e.message)+")",true))}
-  else tvMapView();
+  else{if(s.src!=="tv")tvMapView();tvMapDraw()}
   const cur=document.getElementById("tvMapDet"),o=s.open;
   if(o&&(!cur||cur.dataset.h!==JSON.stringify(o))){cur&&cur.remove();const d=document.createElement("div");d.id="tvMapDet";d.className="tvplace "+(cur&&cur.dataset.id===o.id?"tvupd":"tvin");d.dataset.id=o.id;d.dataset.h=JSON.stringify(o);
     d.innerHTML=`${o.img?`<div class="tvplimg">${imgTag(o.img)}</div>`:""}<div><h2 class="tvname" style="font-size:clamp(1.8rem,3.4vw,3.4rem)">${esc(o.name||"Místo")}</h2>${o.desc?`<p class="tvdesc" style="margin-top:1.5vh">${esc(o.desc)}</p>`:""}${o.npcPub?`<div class="tvfields"><div><span class="tvl">Vládne</span><span class="tvv">${esc(o.npcPub.name||"Neznámý")}</span></div></div>`:""}</div>`;st.appendChild(d)}
@@ -205,13 +206,29 @@ function tvMap(s){TVS.shown=true;TVM.s=s;const st=document.getElementById("tvSta
 function tvMapBuild(){const st=document.getElementById("tvStage"),p=TVM.pub;if(!st||!p)return;let w=document.getElementById("tvMapWrap");
   if(TVM.map&&TVM.kind===p.kind&&TVM.img===p.img)return;if(TVM.map){TVM.map.remove();TVM.map=null}
   if(!w){w=document.createElement("div");w.id="tvMapWrap";w.className="tvmap tvin";st.prepend(w)}w.innerHTML="";TVM.kind=p.kind;TVM.img=p.img;
-  const opt={zoomControl:false,attributionControl:p.kind!=="image",dragging:false,scrollWheelZoom:false,doubleClickZoom:false,keyboard:false,zoomSnap:0};
+  const opt={zoomControl:false,attributionControl:p.kind!=="image",dragging:true,scrollWheelZoom:true,doubleClickZoom:false,keyboard:false,zoomSnap:0,wheelPxPerZoomLevel:120};
   if(p.kind==="image"){TVM.map=L.map(w,{...opt,crs:L.CRS.Simple,minZoom:-5});const b=[[0,0],[p.h,p.w]];if(p.img)L.imageOverlay(mapImgUrl(p.img),b).addTo(TVM.map);TVM.map.fitBounds(b)}
   else{TVM.map=L.map(w,opt).setView(p.center,p.zoom);mapTiles(TVM.map,w)}
-  TVM.group=L.layerGroup().addTo(TVM.map);tvMapView()}
-function tvMapDraw(){if(!TVM.map||!TVM.pub)return;TVM.group.clearLayers();(TVM.pub.items||[]).forEach(it0=>{const it={...it0,pts:ptsFromDb(it0.pts)};const c=it.color||"#d72638";let l;
-  if(it.type==="pin")l=L.marker(it.pts[0],{icon:pinIcon(c)});else if(it.type==="label")l=L.marker(it.pts[0],{icon:labelIcon(it.name,c)});else if(it.type==="area")l=L.polygon(it.pts,{color:c,weight:2,fillOpacity:.22});else l=L.polyline(it.pts,{color:c,weight:4});
-  if(it.name&&it.type!=="label")l.bindTooltip(esc(it.name),{permanent:true,direction:"top",className:"tvtip"});l.addTo(TVM.group)})}
-function tvMapView(){const b=TVM.s&&TVM.s.bounds;if(TVM.map&&b){TVM.map.invalidateSize();TVM.map.flyToBounds(Array.isArray(b)?b:[[b.s,b.w],[b.n,b.e]],{duration:.6})}}
+  TVM.group=L.layerGroup().addTo(TVM.map);TVM.map.on("click",()=>tvMapPick(null));TVM.map.on("moveend",tvMapMoved);tvMapView()}
+function tvMapDraw(){if(!TVM.map||!TVM.pub)return;TVM.group.clearLayers();const ts=TVM.s||{},names=!!ts.names,openId=ts.open&&ts.open.id;(TVM.pub.items||[]).forEach(it0=>{const it={...it0,pts:ptsFromDb(it0.pts)};const c=it.color||"#d72638",on=it.id===openId;let l;
+  if(it.type==="label"&&!names&&!on)return;
+  if(it.type==="pin")l=L.marker(it.pts[0],{icon:pinIcon(c,false,on),zIndexOffset:on?1000:0});else if(it.type==="label")l=L.marker(it.pts[0],{icon:labelIcon(it.name,c,false,on)});else if(it.type==="area")l=L.polygon(it.pts,{color:c,weight:2,fillOpacity:.22});else l=L.polyline(it.pts,{color:c,weight:4});
+  if(it.name&&it.type!=="label")l.bindTooltip(esc(it.name),{permanent:names||on,direction:"top",offset:it.type==="pin"?[0,on?-44:-34]:[0,0],className:"tvtip"+(on?" on":"")});if(it.type!=="label")l.on("click",e=>{L.DomEvent.stopPropagation(e);tvMapPick(it.id)});l.addTo(TVM.group)})}
+function tvMapView(){const b=TVM.s&&TVM.s.bounds;if(TVM.map&&b){TVM.prog=Date.now();TVM.map.invalidateSize();TVM.map.flyToBounds(Array.isArray(b)?b:[[b.s,b.w],[b.n,b.e]],{duration:.6})}}
 function tvMapOff(keepDet){if(TVM.unsub){try{TVM.unsub()}catch(e){}TVM.unsub=null}if(TVM.map){TVM.map.remove();TVM.map=null}TVM.mid=null;TVM.pub=null;
   const w=document.getElementById("tvMapWrap");if(w)w.remove();if(!keepDet){const d=document.getElementById("tvMapDet");if(d){d.classList.add("tvout");d.id="";setTimeout(()=>d.remove(),1200)}}}
+
+/* ---------- ovládání mapy přímo na TV (myší na televizi) ----------
+   TV okno je přihlášené stejným účtem Vypravěče, takže může zapsat stav do tv/now (src:"tv").
+   Hlavní okno Vypravěče se pak srovná podle TV, aniž by stav poslalo zpátky. */
+function tvMapWrite(patch){if(typeof TVMODE==="undefined"||!TVMODE||!TVM.s)return;const s={...TVM.s,...patch,src:"tv",at:Date.now()};TVM.s=s;
+  WEB.fs.doc(`chronicles/${TVMODE}/tv/now`).set(s).catch(e=>tvStatus("TV nemůže ovládat mapu ("+(e.code||e.message)+")",true))}
+function tvMapMoved(){if(!TVM.map||Date.now()-(TVM.prog||0)<1300)return;clearTimeout(TVM.mvT);
+  TVM.mvT=setTimeout(()=>{if(!TVM.map)return;const b=TVM.map.getBounds();tvMapWrite({bounds:{s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()}})},450)}
+async function tvMapPick(id){if(!TVM.s||!TVM.pub)return;const cur=TVM.s.open&&TVM.s.open.id;let open=null;
+  if(id&&id!==cur){const it=(TVM.pub.items||[]).find(x=>x.id===id);if(!it)return;open={...it};
+    if(it.npc)try{const d=await WEB.fs.doc(`chronicles/${TVMODE}/npcPub/${it.npc}`).get();open.npcPub=d.exists?{id:d.id,...d.data()}:null}catch(e){open.npcPub=null}}
+  const s={...TVM.s,open,src:"tv"};tvMap(s);tvMapWrite({open})}
+function mapTvSync(){const t=CH.tv;if(!MAPS.tv||!t||t.kind!=="map"||t.src!=="tv"||t.mid!==MAPS.sel||!MAPS.map)return;
+  const b=t.bounds;if(b){MAPS.syncT=Date.now();MAPS.map.fitBounds([[b.s,b.w],[b.n,b.e]],{animate:true})}
+  const oid=(t.open&&t.open.id)||null;if(oid!==MAPS.open){MAPS.syncT=Date.now();if(MAPS.dirty)itemSave(itemCur());MAPS.open=oid;MAPS.item=oid;MAPS.edit=false;if(liveTab("chron")&&UI.chTab==="maps")render()}}
