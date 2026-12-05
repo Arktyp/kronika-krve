@@ -200,6 +200,8 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   if(UI.chTab==="npc")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vNpcST(m):vNpcPl()}</section>`;
   if(UI.chTab==="board")return `<section class="sec">${head}${chNav(m)}${vBoard(m)}</section>`;
   if(UI.chTab==="maps")return `<section class="sec">${head}${chNav(m)}${vMaps(m)}</section>`;
+  if(UI.chTab==="gen"&&chCanManage(m))return `<section class="sec">${head}${chNav(m)}${vGen(m)}</section>`;
+  if(UI.chTab==="net")return `<section class="sec">${head}${chNav(m)}${vNet(m)}</section>`;
   if(UI.chTab==="hd")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vHdST():vHdPl()}</section>`;
   const nav=chNav(m);
   if(!chCanManage(m)){const my=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id),pend=S.order.map(i=>S.chars[i]).filter(c=>c&&c.chronReq===m.id);

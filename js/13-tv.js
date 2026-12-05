@@ -28,7 +28,7 @@ function tvNpcHtml(o){const f=NPC_F.filter(([k])=>!["name","nick","desc"].includ
 function tvShow(s){const st=document.getElementById("tvStage");if(!st)return;
   if(s&&s.kind==="map"){if(typeof tvBoardOff==="function")tvBoardOff();tvMap(s);return}if(typeof tvMapOff==="function")tvMapOff();
   if(s&&s.kind==="board"){tvBoard(s);return}if(typeof tvBoardOff==="function")tvBoardOff();
-  if(!s||(s.kind!=="npc"&&s.kind!=="handout")){if(TVS.cur){const old=st.firstElementChild;if(old){old.classList.add("tvout");setTimeout(()=>{if(!TVS.cur)st.innerHTML=""},1600)}}TVS.cur=null;tvStatus(s?"":"Čekám na Vypravěče…");return}
+  if(!s||(s.kind!=="npc"&&s.kind!=="handout")){if(TVS.cur){const old=st.firstElementChild;if(old){old.classList.add("tvout");setTimeout(()=>{if(!TVS.cur)st.innerHTML=""},1600)}}TVS.cur=null;tvStatus(TVS.shown?"":"Čekám na Vypravěče…");return}TVS.shown=true;
   tvStatus("");const hd=s.kind==="handout",o=(hd?s.h:s.npc)||{},key=(hd?"h:":"n:")+o.id,same=TVS.cur&&TVS.cur.key===key;TVS.cur={...o,key};
   const box=document.createElement("div");box.className="tvitem "+(same?"tvupd":"tvin");box.innerHTML=hd?`<div class="tvhd">${hdHtml(o)}</div>`:tvNpcHtml(o);
   const old=st.firstElementChild;if(old&&!same){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}else if(old)old.remove();

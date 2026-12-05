@@ -53,10 +53,10 @@ async function tvSet(o){await cloud.db.doc(`chronicles/${CH.open}/tv/now`).set({
 async function npcProject(){const n=NPCED.data;if(!n)return;if(NPCED.dirty)await npcSaveNow();const pub=npcPubOf(n,CH.d?.meta)||{id:n.id};
   try{await tvSet({kind:"npc",npc:pub});toast(`Na TV: ${pub.name||"Neznámý"}`)}catch(e){toast("Promítnutí se nepovedlo – nahrál jsi nová pravidla Firestore?")}}
 async function tvClear(){try{await tvSet({kind:"clear"});toast("TV zatemněna")}catch(e){toast("Nepovedlo se.")}}
-function tvOpenWin(){const w=window.open(location.pathname+"?tv="+encodeURIComponent(CH.open),"kk-tv","width=1280,height=720");if(!w)toast("Prohlížeč okno zablokoval – povol vyskakovací okna pro tuto stránku.")}
+function tvOpenWin(){tvSet({kind:"clear"}).catch(()=>{});if(typeof MAPS!=="undefined")MAPS.tv=false;if(typeof BOARD!=="undefined")BOARD.tv=false;const w=window.open(location.pathname+"?tv="+encodeURIComponent(CH.open),"kk-tv","width=1280,height=720");if(!w)toast("Prohlížeč okno zablokoval – povol vyskakovací okna pro tuto stránku.")}
 
 // ---------- zobrazení ----------
-function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const nm=chCanManage(m)?CH.maps.length:CH.mapPub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`],["board","Board postav"],["maps",`Mapy${nm?` (${nm})`:""}`],["hd",(()=>{const k=chCanManage(m)?CH.hds.length:CH.hdPub.length;return `Handouty${k?` (${k})`:""}`})()]];
+function chNav(m){const n=chCanManage(m)?CH.npcs.length:CH.pub.length;const nm=chCanManage(m)?CH.maps.length:CH.mapPub.length;const tabs=[["over","Přehled"],["npc",`NPC${n?` (${n})`:""}`],["board","Board postav"],["maps",`Mapy${nm?` (${nm})`:""}`],["hd",(()=>{const k=chCanManage(m)?CH.hds.length:CH.hdPub.length;return `Handouty${k?` (${k})`:""}`})()]];if(chCanManage(m))tabs.push(["net","Síť vztahů"],["gen","🎲 Inspirace"]);
   return `<div class="inline chnav" style="gap:6px;margin:0 0 14px;flex-wrap:wrap">${tabs.map(([k,l])=>`<button class="btn${(UI.chTab||"over")===k?" pri":""}" data-act="chTab" data-v="${k}">${l}</button>`).join("")}
    ${chCanManage(m)?`<span style="margin-left:auto" class="inline"><button class="btn" data-act="tvOpen" title="Otevři na druhé obrazovce nebo na TV">📺 Otevřít TV okno</button><button class="btn ghost" data-act="tvClear">Zatemnit TV</button></span>`:""}</div>`}
 function npcCardPub(o,big){const f=NPC_F.filter(([k])=>k!=="name"&&o[k]);
@@ -83,9 +83,11 @@ function vNpcST(m){const cfg=npcCfg(m),q=lc(UI.npcQ2||""),list=CH.npcs.filter(n=
        ${cfg.imgs!=="off"?`<div class="npcrow" style="margin-top:10px"><label class="field grow"><span class="label">${T("More images","Další obrázky")}</span><textarea id="npc_imgs" data-npc="imgs" rows="2" placeholder="jeden odkaz na řádek">${esc((E.imgs||[]).join("\n"))}</textarea></label>${rev("imgs")}</div>`:""}</div>
       <div>${NPC_F.map(field).join("")}
        <label class="field" style="margin-top:10px"><span class="label">${T("Storyteller notes","Poznámky Vypravěče")} <span class="small muted">– hráči nikdy neuvidí</span></span><textarea id="npc_notes" data-npc="notes" rows="4">${esc(E.notes||"")}</textarea></label></div></div>
+     ${typeof relEditor==="function"?relEditor(E):""}
      <details class="card" id="npcPrevD" style="margin-top:12px"><summary style="cursor:pointer"><b>Jak to vidí hráči</b></summary><div style="margin-top:10px">${npcPubOf(E,m)?npcCardPub(npcPubOf(E,m)):'<p class="small muted">Hráči o tomto NPC zatím nevědí – v jejich seznamu není.</p>'}</div></details></div>`
     :`<div class="empty">Vyber NPC vlevo, nebo založ nové.</div>`;
   return `${CH.tv?.kind==="npc"?`<div class="note" style="margin-bottom:12px">📺 Na TV je právě: <b>${esc(CH.tv.npc?.name||"Neznámý")}</b></div>`:""}
+   ${typeof vImport==="function"?vImport():""}<div class="inline npcio" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><span class="small muted">Excel:</span><button class="btn sm" data-act="npcTpl" title="Prázdná šablona se 100 řádky, návodem a příkladem">⬇ Stáhnout šablonu</button><button class="btn sm" data-act="npcImp">⬆ Import z Excelu / CSV</button><button class="btn sm" data-act="npcExp"${CH.npcs.length?"":" disabled"}>⬇ Export NPC do Excelu</button><input type="file" id="npcImpFile" accept=".xlsx,.csv" hidden></div>
    <div class="npcst"><div class="npclist"><div class="inline" style="gap:6px;margin-bottom:8px"><input type="text" id="npcQ2" placeholder="Hledat…" value="${esc(UI.npcQ2||"")}" style="flex:1;min-width:0"><button class="btn pri" data-act="npcNew">+ Nové NPC</button></div>
     ${list.length?list.map(item).join(""):`<p class="small muted">${CH.npcs.length?"Nic nenalezeno.":"Zatím žádná NPC."}</p>`}</div><div>${ed}</div></div>`}
 function npcCfgBox(m){const cfg=npcCfg(m),lab=k=>k==="imgs"?["More images","Další obrázky"]:NPC_F.find(x=>x[0]===k).slice(1,3);

@@ -101,7 +101,7 @@ async function saveNow(){
     for(const k of keys){const ref=cloud.col.doc(k);
       if(k.startsWith("c_")&&!S.chars[k.slice(2)]){await chOnDelete(k,ref);await ref.delete();delete S.synced[k];delete S.pulled[k];continue}
       if(k==="draft"&&!S.draft){await ref.delete();delete S.synced[k];continue}
-      const obj=k==="lib"?S.lib:k==="npcs"?S.npcs:k==="draft"?S.draft:S.chars[k.slice(2)];if(!obj)continue;
+      const obj=k==="lib"?S.lib:k==="music"?S.music:k==="tables"?S.tables:k==="npcs"?S.npcs:k==="draft"?S.draft:S.chars[k.slice(2)];if(!obj)continue;
       // postava v kronice: Vypravěč ji mohl mezitím upravit (např. přidat XP) → jeho XP zápisy se přidají
       if(k.startsWith("c_")&&(obj.chron||obj.chronReq))await chMergeRemote(k,ref,obj);
       const up=S.stamps[k]||Date.now();
@@ -128,12 +128,12 @@ async function initCloud(){
       if(k.startsWith("c_")){obj.chron=r.chron||null;obj.chronReq=r.chronReq||null;const lc0=S.chars[k.slice(2)];
         if(lc0&&((lc0.chron||null)!==obj.chron||(lc0.chronReq||null)!==obj.chronReq)){lc0.chron=obj.chron;lc0.chronReq=obj.chronReq;changed=true}}
       if((r.updated||0)>lt||(k.startsWith("c_")&&!S.chars[k.slice(2)]&&!S.synced[k])){
-        if(k==="lib")S.lib=obj;else if(k==="npcs")S.npcs=Array.isArray(obj)?obj:[];else if(k==="draft"){try{S.draft=fixDraft(obj)}catch(e){}}else if(k.startsWith("c_")){S.chars[obj.id]=obj;if(!S.order.includes(obj.id))S.order.push(obj.id)}
+        if(k==="lib")S.lib=obj;else if(k==="tables")S.tables=obj;else if(k==="music"){S.music=obj;if(typeof musSynced==="function")setTimeout(musSynced)}else if(k==="npcs")S.npcs=Array.isArray(obj)?obj:[];else if(k==="draft"){try{S.draft=fixDraft(obj)}catch(e){}}else if(k.startsWith("c_")){S.chars[obj.id]=obj;if(!S.order.includes(obj.id))S.order.push(obj.id)}
         S.stamps[k]=r.updated||Date.now();S.synced[k]=true;changed=true;if(k.startsWith("c_"))S.pulled[k]=r.updated||0;
       }else if((r.updated||0)<lt)dirty.add(k);else S.synced[k]=true}
     if(snap.docs.some(d=>d.id.startsWith("c_")))for(const cid of [...S.order]){const c=S.chars[cid];if(c&&c.example&&!S.synced["c_"+cid]&&!remote["c_"+cid]){delete S.chars[cid];S.order=S.order.filter(x=>x!==cid);changed=true}}
     for(const cid of [...S.order]){const k="c_"+cid;if(!remote[k]){if(S.synced[k]){delete S.chars[cid];S.order=S.order.filter(x=>x!==cid);delete S.synced[k];changed=true}else dirty.add(k)}}
-    if(!remote.lib)dirty.add("lib");if(!remote.draft&&S.draft){if(S.synced.draft){S.draft=null;delete S.synced.draft;changed=true}else if(draftUsed(S.draft))dirty.add("draft")}if(!remote.npcs&&S.npcs.length)dirty.add("npcs");
+    if(!remote.lib)dirty.add("lib");if(!remote.draft&&S.draft){if(S.synced.draft){S.draft=null;delete S.synced.draft;changed=true}else if(draftUsed(S.draft))dirty.add("draft")}if(!remote.npcs&&S.npcs.length)dirty.add("npcs");if(!remote.tables&&S.tables&&((S.tables.custom||[]).length||Object.keys(S.tables.extra||{}).length))dirty.add("tables");if(!remote.music&&S.music&&(S.music.tracks||[]).length)dirty.add("music");
     if(upgradeLib(S.lib)){S.stamps.lib=Date.now();dirty.add("lib");changed=true}
     if(S.cur&&!S.chars[S.cur])S.cur=S.order[0]||null;
     cloud={db,col,id,user,dispName:user._name||""};loadTable();try{ST.owner=!!(await user.isOwner())}catch(e){ST.owner=false}

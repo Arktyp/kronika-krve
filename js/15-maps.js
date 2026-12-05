@@ -32,7 +32,7 @@ function mapPubOf(mp,m){if(!mp.rev)return null;const lays=(mp.layers||[]).filter
   if(mp.kind==="image"){o.img=mp.img||"";o.w=mp.w||1000;o.h=mp.h||1000}else{o.center=mp.center||[50.3568,13.7967];o.zoom=mp.zoom||14}return o}
 async function mapRepublish(mid){const chid=CH.open,mp=CH.maps.find(x=>x.id===mid);if(!mp)return;const pub=mapPubOf(mp,CH.d?.meta),ref=cloud.db.doc(`chronicles/${chid}/mapPub/${mid}`);
   try{if(pub)await ref.set(pub);else await ref.delete()}catch(e){}
-  if(CH.tv&&CH.tv.kind==="map"&&CH.tv.mid===mid)mapTv(true)}
+  if((CH.tv&&CH.tv.kind==="map"&&CH.tv.mid===mid)||(MAPS.tv&&MAPS.sel===mid))mapTv(true)}
 // po změně odhalení u NPC: znovu vydej mapy, kde je NPC navázané
 async function mapRepublishForNpc(nid){const ids=new Set(CH.mapItems.filter(it=>it.npc===nid||(it.link&&it.link.npc===nid)).map(it=>it.map));for(const id of ids)await mapRepublish(id)}
 async function mapRepublishAll(){for(const mp of CH.maps)await mapRepublish(mp.id)}
@@ -112,7 +112,7 @@ function mapFinish(){const need=MAPS.mode==="area"?3:2;if(MAPS.draft.length<need
 function mapOpenItem(id){if(MAPS.dirty)itemSave(itemCur());const manage=chCanManage(CH.d?.meta);if(manage){MAPS.item=id;MAPS.edit=false}MAPS.open=id;render();if(manage)mapTv(true)}
 // TV: pošli výřez a otevřené místo
 function mapTv(now){if(!MAPS.tv||!MAPS.map||!CH.open||!chCanManage(CH.d?.meta))return;clearTimeout(MAPS.tvT);const send=()=>{if(!MAPS.map)return;const b=MAPS.map.getBounds(),mp=mapCur();if(!mp)return;
-    const pub=mapPubOf(mp,CH.d?.meta);if(!pub){tvSet({kind:"clear"}).catch(()=>{});return}const op=MAPS.open&&pub.items.find(x=>x.id===MAPS.open);
+    const pub=mapPubOf(mp,CH.d?.meta);if(!pub){tvSet({kind:"clear"}).catch(()=>{});if(MAPS.warned!==mp.id){MAPS.warned=mp.id;toast("Mapa je pro hráče skrytá, proto se na TV neukáže. Odhal ji vlevo („mapa je skrytá“).")}return}MAPS.warned=null;const op=MAPS.open&&pub.items.find(x=>x.id===MAPS.open);
     let npc=null;if(op&&op.npc){const n=CH.npcs.find(x=>x.id===op.npc);npc=n?npcPubOf(n,CH.d?.meta):null}
     tvSet({kind:"map",mid:mp.id,bounds:{s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()},open:op?{...op,npcPub:npc}:null}).catch(()=>{})};
   if(now)send();else MAPS.tvT=setTimeout(send,400)}
@@ -143,7 +143,7 @@ function vMapsST(m){if(MAPS.sel&&!mapCur())MAPS.sel=null;if(!MAPS.sel&&CH.maps.l
       <div style="margin-top:12px">${UI.confirm==="mapdel"?`<span class="confirm">Smazat mapu i se všemi prvky? <button class="btn sm pri" data-act="mapDelete">Smazat</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn sm ghost" data-act="askCh" data-k="mapdel">Smazat mapu…</button>`}</div></div>`:""}</div>`;
   const tools=mp?`<div class="inline btool" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${[["select","↖ Výběr"],["pin",MAP_TYPES.pin],["area",MAP_TYPES.area],["line",MAP_TYPES.line],["label",MAP_TYPES.label]].map(([k,l])=>`<button class="btn sm${MAPS.mode===k?" pri":""}" data-act="mapMode" data-k="${k}">${l}</button>`).join("")}
      ${["area","line"].includes(MAPS.mode)?`<button class="btn sm pri" id="mapFinish" data-act="mapFinish"${MAPS.draft.length<(MAPS.mode==="area"?3:2)?" disabled":""}>Dokončit</button><button class="btn sm ghost" data-act="mapMode" data-k="select">Zrušit</button>`:""}
-     <span style="margin-left:auto" class="inline"><label class="revt${MAPS.tv?" on":""}" style="min-width:0"><input type="checkbox" data-act="mapTvT"${MAPS.tv?" checked":""}><span>📺 TV sleduje můj pohled</span></label></span></div>
+     <span style="margin-left:auto" class="inline"><label class="revt${MAPS.tv?" on":""}" style="min-width:0"><input type="checkbox" data-act="mapTvT"${MAPS.tv?" checked":""}><span>📺 TV sleduje můj pohled</span></label></span></div>${MAPS.tv&&!mp.rev?`<p class="note" style="margin:0 0 8px">Mapa je pro hráče skrytá – na TV se neukáže, dokud ji neodhalíš.</p>`:""}
      <p class="small muted" style="margin:0 0 6px">${MAPS.mode==="pin"?"Klikni do mapy, kam dát špendlík.":MAPS.mode==="label"?"Klikni do mapy, kam dát popisek.":MAPS.mode==="area"?"Klikej body území, dvojklik nebo Dokončit uzavře plochu.":MAPS.mode==="line"?"Klikej body čáry, dvojklik nebo Dokončit.":"Klikni na prvek pro úpravu. Špendlíky a popisky jde přetáhnout."}${!mp.rev?" <b>Mapa je zatím pro hráče skrytá.</b>":""}</p>`:"";
   const ed=it?`<div class="card mapeditor"><div class="inline" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><b class="grow">${esc(MAP_TYPES[it.type])}${it.name?": "+esc(it.name):""}</b><span id="mapState" class="need ok">Uloženo</span></div>
      <div class="npcedgrid" style="grid-template-columns:1fr 1fr"><div>
@@ -189,12 +189,12 @@ Object.assign(A,{
   mapSearch:()=>mapSearch(),mapView:()=>{const mp=mapCur();if(!mp||!MAPS.map)return;const c=MAPS.map.getCenter();mp.center=[c.lat,c.lng];mp.zoom=MAPS.map.getZoom();mapSave(mp);toast("Výchozí výřez uložen")},
   mapImg:()=>{const mp=mapCur(),u=(document.getElementById("mp_img")?.value||"").trim();if(!mp||!u)return;const im=new Image();im.referrerPolicy="no-referrer";
     im.onload=()=>{mp.img=u;mp.w=im.naturalWidth;mp.h=im.naturalHeight;mapSave(mp).then(()=>{MAPS.mapId=null;render()});toast("Obrázek mapy načten")};im.onerror=()=>toast("Obrázek se nenačetl – je sdílený pro kohokoli s odkazem?");im.src=mapImgUrl(u)},
-  mapTvT:t=>{MAPS.tv=!!t.checked;render();if(MAPS.tv){setTimeout(()=>mapTv(true),100);toast("TV teď sleduje tvou mapu")}else tvClear()},
+  mapTvT:t=>{MAPS.tv=!!t.checked;if(MAPS.tv&&typeof BOARD!=="undefined")BOARD.tv=false;render();if(MAPS.tv){setTimeout(()=>mapTv(true),100);toast("TV teď sleduje tvou mapu")}else tvClear()},
   mapNpc:t=>{const id=t.dataset.id;if(chCanManage(CH.d?.meta)){UI.chTab="npc";npcSelect(id)}else{UI.npcView=id;UI.chTab="npc";render()}}});
 
 /* ---------- mapa na TV ---------- */
 const TVM={map:null,mid:null,unsub:null,pub:null,s:null,group:null};
-function tvMap(s){TVM.s=s;const st=document.getElementById("tvStage");if(!st||!hasL())return;tvStatus("");
+function tvMap(s){TVS.shown=true;TVM.s=s;const st=document.getElementById("tvStage");if(!st||!hasL())return;tvStatus("");
   if(TVS.cur){const old=st.querySelector(".tvitem:not(.tvdet)");if(old){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}TVS.cur=null}
   if(TVM.mid!==s.mid){tvMapOff(true);TVM.mid=s.mid;TVM.unsub=WEB.fs.doc(`chronicles/${TVMODE}/mapPub/${s.mid}`).onSnapshot(d=>{TVM.pub=d.exists?d.data():null;tvMapBuild();tvMapDraw()},e=>tvStatus("Mapu nejde načíst ("+(e.code||e.message)+")",true))}
   else tvMapView();
