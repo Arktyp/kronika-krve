@@ -3,10 +3,11 @@
    Aplikace si pamatuje jen odkazy (Drive / MP3 / YouTube) – soubory zůstávají u tebe na Drivu. */
 const MUS={cur:null,playing:false,el:null,yt:null,ytReady:false,ytWant:null,kind:null,err:"",srcTry:0,fadeT:null,edit:null,grp:"",dur:{},ytTimer:null};
 function musData(){if(!S.music||typeof S.music!=="object")S.music={tracks:[],vol:70,mode:"one",shuffle:false};const m=S.music;m.tracks=m.tracks||[];if(m.vol==null)m.vol=70;m.mode=m.mode||"one";return m}
-function musShowTab(){return UI.tab==="music"||MUS.cur||(S.music&&(S.music.tracks||[]).length)}
+function musShowTab(){return false}
+function musOnTab(){return UI.tab==="music"||(UI.tab==="chron"&&UI.chTab==="music")}
 function musStat(){const m=musData(),t=musTrack(MUS.cur);return t&&MUS.playing?"♪ "+t.name:m.tracks.length?`${m.tracks.length} ${plural(m.tracks.length,"skladba","skladby","skladeb")}`:"Drive, MP3 nebo YouTube"}
 function musSave(){S.music=musData();touch("music")}
-function musSynced(){musBar();if(UI.tab==="music")render()}
+function musSynced(){musBar();if(musOnTab())render()}
 const musTrack=id=>musData().tracks.find(t=>t.id===id);
 
 /* ---------- rozpoznání odkazů ---------- */
@@ -27,7 +28,7 @@ function musEl(){if(MUS.el)return MUS.el;const a=new Audio();a.preload="auto";a.
     musFail(p&&p.kind==="drive"?"Drive soubor nejde přehrát. Zkontroluj sdílení „Kdokoli s odkazem“. U větších souborů Drive někdy přehrávání odmítne, pak pomůže YouTube nebo menší MP3.":"Odkaz nejde přehrát. Musí vést přímo na zvukový soubor (MP3, OGG…).")});
   a.addEventListener("playing",()=>{MUS.err="";MUS.playing=true;musBar()});a.addEventListener("pause",()=>{if(MUS.kind==="audio"){MUS.playing=false;musBar()}});
   document.body.appendChild(a);return a}
-function musFail(msg){MUS.err=msg;MUS.playing=false;musBar();if(UI.tab==="music")render();try{toast(msg)}catch(e){}}
+function musFail(msg){MUS.err=msg;MUS.playing=false;musBar();if(musOnTab())render();try{toast(msg)}catch(e){}}
 
 /* ---------- YouTube (záloha pro Drive) ---------- */
 function musYtLoad(){if(window.YT&&YT.Player)return Promise.resolve();if(MUS.ytP)return MUS.ytP;
@@ -52,12 +53,12 @@ function musPlay(id){const t=musTrack(id);if(!t)return;const p=musParse(t.url);i
   const start=()=>{musHalt();MUS.cur=id;MUS.err="";MUS.srcTry=0;const v=musVol();
     if(p.kind==="yt"){MUS.kind="yt";if(MUS.el)MUS.el.pause();musYt(p.id,0).then(()=>{if(MUS.ytReady)musFade(0,v,1200)})}
     else{MUS.kind="audio";const a=musEl();a.loop=false;a.src=musSrcs(p)[0];a.volume=0;a.play().then(()=>musFade(0,musVol(),1200)).catch(e=>{if(e&&e.name==="NotAllowedError")musFail("Prohlížeč zablokoval spuštění zvuku – klikni znovu na ▶.")})}
-    musMedia(t);musBar();if(UI.tab==="music")musListRefresh()};
+    musMedia(t);musBar();if(musOnTab())musListRefresh()};
   if(MUS.playing&&MUS.cur)musFade(musVol(),0,600,start);else start()}
 function musToggle(){if(!MUS.cur){const t=musQueue()[0];if(t)musPlay(t.id);return}
   if(MUS.playing){musFade(musVol(),0,500,()=>{if(MUS.kind==="audio")MUS.el.pause();else if(MUS.yt&&MUS.ytReady)MUS.yt.pauseVideo();MUS.playing=false;musBar()})}
   else{const v=musVol();if(MUS.kind==="audio"){if(!MUS.el.src){musPlay(MUS.cur);return}MUS.el.volume=0;MUS.el.play().then(()=>musFade(0,v,700)).catch(()=>{})}else if(MUS.yt&&MUS.ytReady){MUS.yt.setVolume(0);MUS.yt.playVideo();musFade(0,v,700)}}}
-function musStop(){const fin=()=>{musHalt();MUS.cur=null;MUS.kind=null;musBar();if(UI.tab==="music")musListRefresh()};if(MUS.playing)musFade(musVol(),0,700,fin);else fin()}
+function musStop(){const fin=()=>{musHalt();MUS.cur=null;MUS.kind=null;musBar();if(musOnTab())musListRefresh()};if(MUS.playing)musFade(musVol(),0,700,fin);else fin()}
 function musQueue(){const m=musData();return MUS.grp?m.tracks.filter(t=>(t.grp||"")===MUS.grp):m.tracks}
 function musStep(d){const q=musQueue();if(!q.length)return;const m=musData();let i=q.findIndex(t=>t.id===MUS.cur);
   if(m.shuffle&&q.length>1){let j;do{j=Math.floor(Math.random()*q.length)}while(j===i);i=j}else i=i<0?0:(i+d+q.length)%q.length;musPlay(q[i].id)}
@@ -92,7 +93,7 @@ function musBar(){if(typeof TVMODE!=="undefined"&&TVMODE)return;let b=document.g
   document.getElementById("musYt").hidden=MUS.kind!=="yt";musTick()}
 function musTick(){if(MUS.seeking)return;const [c,d]=musPos(),s=document.getElementById("musSeek");if(!s)return;s.value=isFinite(d)&&d>0?Math.round(c/d*1000):0;
   document.getElementById("musT0").textContent=musTime(c);document.getElementById("musT1").textContent=musTime(d);
-  if(UI.tab==="music"){const r=document.querySelector(`.mrow[data-id="${MUS.cur}"] .mdur`);if(r&&isFinite(d))r.textContent=musTime(d)}}
+  if(musOnTab()){const r=document.querySelector(`.mrow[data-id="${MUS.cur}"] .mdur`);if(r&&isFinite(d))r.textContent=musTime(d)}}
 
 /* ---------- záložka Hudba ---------- */
 function musRow(t,i,n){const p=musParse(t.url),on=t.id===MUS.cur,E=MUS.edit===t.id;
@@ -103,8 +104,9 @@ function musRow(t,i,n){const p=musParse(t.url),on=t.id===MUS.cur,E=MUS.edit===t.
    <div class="mtools"><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="-1" ${i===0?"disabled":""} title="Nahoru">↑</button><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="1" ${i===n-1?"disabled":""} title="Dolů">↓</button><button class="btn sm ghost" data-act="musEdit" data-id="${t.id}">Upravit</button><button class="btn sm ghost danger" data-act="musDel" data-id="${t.id}" title="Smazat">✕</button></div></div>`}
 function musListHtml(){const q=musQueue();return q.length?q.map((t,i)=>musRow(t,i,q.length)).join(""):`<div class="empty">${musData().tracks.length?"V této skupině nic není.":"Zatím žádná hudba. Přidej první skladbu nahoře."}</div>`}
 function musListRefresh(){const l=document.getElementById("musList");if(l)l.innerHTML=musListHtml()}
-function vMusic(){const m=musData(),grps=[...new Set(m.tracks.map(t=>t.grp).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"cs"));if(MUS.grp&&!grps.includes(MUS.grp))MUS.grp="";
-  return `<section class="sec"><div class="sec-h"><h2>${T("Music","Hudba")}</h2><span class="hint">Hraje na tomhle počítači a nepřestane, když přepneš záložku. Seznam se ukládá do tvého účtu.</span></div>
+function vMusic(inCh){const m=musData(),grps=[...new Set(m.tracks.map(t=>t.grp).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"cs"));if(MUS.grp&&!grps.includes(MUS.grp))MUS.grp="";
+  const hd=inCh?`<p class="small muted" style="margin:0 0 10px">Hraje na tomhle počítači a nepřestane, když přepneš záložku nebo odejdeš z kroniky. Seznam skladeb je tvůj – stejný ve všech kronikách, které vedeš.</p>`:`<div class="sec-h"><h2>${T("Music","Hudba")}</h2></div>`;
+  return `${inCh?"<div>":'<section class="sec">'}${hd}
   <div class="card mus-add"><div class="grid g3"><label class="field"><span class="label">Název</span><input type="text" id="mu_name" placeholder="např. Elysium – smyčcový ambient"></label>
    <label class="field"><span class="label">Odkaz</span><input type="text" id="mu_url" placeholder="Drive, YouTube nebo přímý odkaz na MP3"></label>
    <label class="field"><span class="label">Skupina <span class="muted small">(nepovinné)</span></span><input type="text" id="mu_grp" list="musGrps" placeholder="např. Boj, Elysium, Napětí"></label></div>
@@ -114,7 +116,7 @@ function vMusic(){const m=musData(),grps=[...new Set(m.tracks.map(t=>t.grp).filt
   ${MUS.err?`<div class="card warnbox">${esc(MUS.err)}</div>`:""}
   <div class="pills" style="margin:14px 0 8px"><button class="pill" data-act="musGrp" data-g="" aria-pressed="${!MUS.grp}">Vše <span class="muted small">${m.tracks.length}</span></button>${grps.map(g=>`<button class="pill" data-act="musGrp" data-g="${esc(g)}" aria-pressed="${MUS.grp===g}">${esc(g)} <span class="muted small">${m.tracks.filter(t=>t.grp===g).length}</span></button>`).join("")}</div>
   <p class="small muted">${MUS.grp?`Smyčka seznamu a „Další“ teď běží jen ve skupině <strong>${esc(MUS.grp)}</strong>.`:"Smyčka seznamu a „Další“ běží přes celý seznam. Výběrem skupiny je omezíš jen na ni."}</p>
-  <div class="mlist" id="musList">${musListHtml()}</div></section>`}
+  <div class="mlist" id="musList">${musListHtml()}</div>${inCh?"</div>":"</section>"}`}
 
 function musAddOne(name,url,grp){const p=musParse(url);if(!p)return false;const m=musData();m.tracks.push({id:uid(),name:(name||"").trim()||`Skladba ${m.tracks.length+1}`,url:url.trim(),grp:(grp||"").trim()});return true}
 Object.assign(A,{
@@ -126,7 +128,7 @@ Object.assign(A,{
   musPlayId:t=>musPlay(t.dataset.id),musToggle:()=>{musToggle();setTimeout(musListRefresh,700)},musNext:()=>musStep(1),musPrev:()=>musStep(-1),musStop:()=>musStop(),
   musMode:()=>{const m=musData(),i=MODES.findIndex(x=>x[0]===m.mode);m.mode=MODES[(i+1)%MODES.length][0];musSave();musBar();toast(MODES.find(x=>x[0]===m.mode)[2])},
   musShuf:()=>{const m=musData();m.shuffle=!m.shuffle;musSave();musBar();toast(m.shuffle?"Náhodné pořadí zapnuto":"Náhodné pořadí vypnuto")},
-  musOpen:()=>A.tab({dataset:{tab:"music"}}),musMin:()=>{MUS.min=!MUS.min;musBar()},
+  musOpen:()=>{const mine=(CH.list||[]).filter(m=>chCanManage(m)),last=(()=>{try{return localStorage.getItem(LKEY+"-lastch")}catch(e){return null}})();const id=CH.open||(mine.some(m=>m.id===last)?last:mine[0]?.id);UI.chTab="music";if(id&&CH.open!==id&&typeof chOpen==="function")chOpen(id);A.tab({dataset:{tab:"chron"}})},musMin:()=>{MUS.min=!MUS.min;musBar()},
   musGrp:t=>{MUS.grp=t.dataset.g;render()},
   musEdit:t=>{MUS.edit=t.dataset.id;musListRefresh()},musEditCancel:()=>{MUS.edit=null;musListRefresh()},
   musEditSave:t=>{const x=musTrack(t.dataset.id);if(!x)return;const u=document.getElementById("me_url").value.trim();if(!musParse(u)){toast("Neplatný odkaz.");return}

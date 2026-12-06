@@ -1205,3 +1205,20 @@ body:has(#musBar:not([hidden])) main,body:has(#musBar:not([hidden])) #view{paddi
 .npctoch{margin:10px 0;border-color:rgba(var(--acc-rgb,160,20,30),.5)}
 .nst-card{margin-top:0;margin-bottom:4px}
 .nst-card input.nnum{height:38px;align-self:flex-start}
+
+/* ===== Mobil: záložky ===== */
+nav.tabs .ts{display:none}
+@media (max-width:700px){
+ nav.tabs,html.ornate nav.tabs,html[data-skin="schrecknet"] nav.tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:3px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-right:2px}
+ nav.tabs::-webkit-scrollbar{display:none}
+ nav.tabs.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+ nav.tabs.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent)}
+ nav.tabs.more-l:not(.more-r){-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+ nav.tabs button,html.ornate nav.tabs button,html[data-skin="schrecknet"] nav.tabs button{flex:0 0 auto;scroll-snap-align:start;padding:9px 11px 8px;font-size:.74rem;letter-spacing:.06em;min-width:0}
+ html[data-skin="schrecknet"] nav.tabs button{font-size:1.15rem;padding:6px 6px 5px}
+ nav.tabs .tl{display:none}nav.tabs .ts{display:inline}
+ nav.tabs button[data-tab="home"] .ts,nav.tabs button[data-tab="set"] .ts{font-size:1.15em;line-height:1}
+ .chnav{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+ .chnav::-webkit-scrollbar{display:none}
+ .chnav>*{flex:0 0 auto}
+}

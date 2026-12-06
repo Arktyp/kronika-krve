@@ -54,7 +54,6 @@ function vHome(){const chars=S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example)
   if(typeof WEB!=="undefined"&&WEB.on)tiles.push(tile({tab:"chron",ico:"chron",t:"Kroniky",sub:"Chronicles",stat:mine.length||play.length?[mine.length?`vedeš ${mine.length}`:"",play.length?`hraješ ${play.length}`:""].filter(Boolean).join(" · "):"přihlas se do kroniky"}));
   tiles.push(tile({tab:"wiki",ico:"lib",t:"Wiki",sub:"Klany, disciplíny, výhody",stat:`${S.lib.clans.length} klanů · ${S.lib.disciplines.length} disciplín`}));
   tiles.push(tile({tab:"npc",ico:"npc",t:"Moje NPC",sub:"Generátor a poznámky",stat:(S.npcs||[]).length?`${S.npcs.length} NPC`:""}));
-  tiles.push(tile({tab:"music",ico:"music",t:"Hudba",sub:"Přehrávač pro Vypravěče",stat:typeof musStat==="function"?musStat():""}));
   tiles.push(tile({tab:"set",ico:"set",t:"Nastavení",sub:"Vzhled, zvuky, záloha"}));
   if(ST.owner)tiles.push(tile({tab:"st",ico:"st",t:"Administrace",sub:"Uživatelé a kroniky"}));
   return `<div class="hub"><div class="hubfog" aria-hidden="true"></div><div class="hubgrain" aria-hidden="true"></div><div class="hublight" aria-hidden="true"></div>
