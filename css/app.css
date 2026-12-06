@@ -684,7 +684,7 @@ html[data-skin="schrecknet"] .hub::before{background:radial-gradient(ellipse at 
 html[data-skin="schrecknet"] .hubfog{display:none}
 html[data-skin="schrecknet"] .hubgrain{opacity:.5;mix-blend-mode:normal;background:repeating-linear-gradient(180deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px)}
 html[data-skin="schrecknet"] .hublight{background:radial-gradient(circle 380px at var(--mx) var(--my),rgba(120,255,160,.06),transparent 70%)}
-html[data-skin="schrecknet"] .hubhead::before{content:"SCHRECKNET v6.66 :: SPOJENÍ NAVÁZÁNO :: UZEL LOUNY";display:block;font-family:"IBM Plex Mono",monospace;font-size:.75rem;letter-spacing:.2em;color:var(--blood);margin-bottom:1.2em}
+html[data-skin="schrecknet"] .hubhead::before{content:"SCHRECKNET v6.66 :: SPOJENÍ NAVÁZÁNO :: UZEL NEZNÁMÝ";display:block;font-family:"IBM Plex Mono",monospace;font-size:.75rem;letter-spacing:.2em;color:var(--blood);margin-bottom:1.2em}
 html[data-skin="schrecknet"] .hubtitle{font-family:"VT323",monospace;font-weight:400;color:var(--ink);text-shadow:0 0 18px rgba(120,255,160,.55);letter-spacing:.2em}
 html[data-skin="schrecknet"] .hubsub{font-family:"IBM Plex Mono",monospace;font-style:normal;color:var(--ink-2);font-size:.9rem}
 html[data-skin="schrecknet"] .tile{border-radius:0;background:rgba(3,12,6,.9);border:1px solid var(--line);box-shadow:none}
@@ -1093,7 +1093,7 @@ html[data-skin="schrecknet"] .top{padding-bottom:6px}
 .eq i:nth-child(2){animation-delay:.3s}.eq i:nth-child(3){animation-delay:.6s}
 @keyframes eqb{0%,100%{height:3px}50%{height:12px}}
 @media (prefers-reduced-motion:reduce){.eq i{animation:none;height:8px}}
-body:has(#musBar:not([hidden])) main,body:has(#musBar:not([hidden])) #view{padding-bottom:90px}
+body:has(#musBar:not([hidden])) .wrap{padding-bottom:90px}
 .mlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
 .mrow{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .mrow:last-child{border-bottom:0}
@@ -1222,3 +1222,12 @@ nav.tabs .ts{display:none}
  .chnav::-webkit-scrollbar{display:none}
  .chnav>*{flex:0 0 auto}
 }
+
+/* ===== Spodní lišta ===== */
+.appfoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:36px;padding:12px 0 18px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+#appfootDyn{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.appfoot .ver{font-size:.78rem;margin-left:6px;opacity:.75}
+.appfoot .btn{font-size:.75rem}
+body.athome .appfoot{display:none}
+html[data-skin="schrecknet"] .appfoot .ver{font-family:"VT323",monospace;font-size:1rem}
+@media (max-width:700px){.appfoot{justify-content:center}.appfoot .grow{display:none}.appfoot .skinname{display:none}}

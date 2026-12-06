@@ -84,7 +84,7 @@ function fxDropScene(tile,go){const hub=tile.closest(".hub");hub.classList.add("
     requestAnimationFrame(()=>o.classList.add("fall"));setTimeout(()=>{o.classList.add("splash");fxAppearView()},380);setTimeout(()=>{o.remove();FX.scening=false},1250)},260)}
 function fxHackScene(tile,go){tile.classList.add("hackgo");const name=(tile.querySelector(".tilet")?.textContent||"UZEL").toUpperCase();
   const o=document.createElement("div");o.className="hackscene";document.body.appendChild(o);
-  const L=["> SCHRECKNET :: navazuji šifrované spojení…",`> trasa: Praha → Louny → ${rnd(6)} → ${rnd(6)}`,"> obcházím firewall Kamarily … [OK]","> podvrhuji podpis Nosferatu … [OK]",`> dešifruji uzel ${name} … ████████████ 100%`,"> PŘÍSTUP POVOLEN"];
+  const L=["> SCHRECKNET :: navazuji šifrované spojení…",`> trasa: ${rnd(4)} → ${rnd(6)} → ${rnd(6)} → uzel ${rnd(3)}`,"> obcházím firewall Kamarily … [OK]","> podvrhuji podpis Nosferatu … [OK]",`> dešifruji uzel ${name} … ████████████ 100%`,"> PŘÍSTUP POVOLEN"];
   let i=0;const add=()=>{const d=document.createElement("div");d.textContent=L[i];if(i===L.length-1)d.className="ok";o.appendChild(d);i++;if(i<L.length)setTimeout(add,85);else setTimeout(fin,260)};
   const fin=()=>{FX.key="__scene";go();FX.key=fxKey();o.classList.add("out");fxAppearView();setTimeout(()=>{o.remove();FX.scening=false},520)};
   setTimeout(add,120)}

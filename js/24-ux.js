@@ -18,3 +18,13 @@ function tabsMobile(){const n=document.getElementById("tabs");if(!n)return;
 function tabsEdge(n){n.classList.toggle("more-r",n.scrollLeft+n.clientWidth<n.scrollWidth-4);n.classList.toggle("more-l",n.scrollLeft>4)}
 {const _r2=render;render=function(){const r=_r2.apply(this,arguments);try{tabsMobile()}catch(e){}return r}}
 window.addEventListener("resize",()=>{const n=document.getElementById("tabs");if(n)tabsEdge(n)});
+
+/* Spodní lišta na každé záložce: styl, zvuky, animace hodů, verze (dřív jen v hlavním menu). */
+const FOOT_SKINS=[["gothic","Gotický spis"],["elysium","Elysium"],["tremere","Tremere"],["hecata","Hecata / Giovanni"],["magic","Magie"],["schrecknet","SchreckNet"],["classic","Klasický"]];
+function appFoot(){const d=document.getElementById("appfootDyn");if(!d||(typeof TVMODE!=="undefined"&&TVMODE))return;
+  const sk=typeof FX!=="undefined"?`<span class="skinbar"><span class="skinlab">Styl</span>${FOOT_SKINS.map(([k,n])=>`<button class="skinmini sw-${k}${FX.skin===k?" on":""}" data-act="fxSkin" data-k="${k}" title="${n}" aria-label="Styl ${n}"></button>`).join("")}<span class="skinname">${esc((FOOT_SKINS.find(x=>x[0]===FX.skin)||["",""])[1])}</span></span>`:"";
+  const snd=typeof HUB!=="undefined"?`<button class="btn sm ghost" data-act="hubSnd" title="Zvuky menu a kostek">${HUB.snd?"🔊 zvuky":"🔈 bez zvuku"}</button>`:"";
+  const dc=typeof DICE!=="undefined"?`<button class="btn sm ghost" data-act="footDice" title="Animace hodů kostkou">${DICE.on?"🎲 animace hodů":"🎲 hody bez animace"}</button>`:"";
+  d.innerHTML=sk+snd+dc}
+{const _r3=render;render=function(){const r=_r3.apply(this,arguments);try{appFoot()}catch(e){}return r}}
+Object.assign(A,{footDice:()=>{DICE.on=!DICE.on;diceSave();appFoot();toast(DICE.on?"Animace hodů zapnutá":"Animace hodů vypnutá")}});
