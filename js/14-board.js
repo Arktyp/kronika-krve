@@ -56,7 +56,7 @@ function boardFit(){const b=document.getElementById("board"),cards=[...document.
 function boardZoom(f,cx,cy){const b=document.getElementById("board");if(!b)return;const r=b.getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2}
   const nz=Math.max(.15,Math.min(2.5,BOARD.z*f));BOARD.x=cx-(cx-BOARD.x)*(nz/BOARD.z);BOARD.y=cy-(cy-BOARD.y)*(nz/BOARD.z);BOARD.z=nz;boardApply();boardTv()}
 // pohled pro TV: střed a šířka viditelné části v souřadnicích plochy
-function boardTv(now){if(!BOARD.tv||!CH.open)return;clearTimeout(BOARD.tvT);const send=()=>{const b=document.getElementById("board");if(!b)return;const W=b.clientWidth,H=b.clientHeight;
+function boardTv(now){if(!BOARD.tv||!CH.open)return;if(Date.now()-(BOARD.syncT||0)<1500)return;clearTimeout(BOARD.tvT);const send=()=>{const b=document.getElementById("board");if(!b)return;const W=b.clientWidth,H=b.clientHeight;
     const op=BOARD.open&&CH.npcs.find(n=>n.id===BOARD.open),pub=op?npcPubOf(op,CH.d?.meta):null;
     tvSet({kind:"board",mode:boardRows()?"rows":"free",view:{cx:(W/2-BOARD.x)/BOARD.z,cy:(H/2-BOARD.y)/BOARD.z,vw:W/BOARD.z,vh:H/BOARD.z},open:pub?{...pub}:null}).catch(()=>{})};
   if(now)send();else BOARD.tvT=setTimeout(send,350)}
@@ -87,7 +87,7 @@ const TVB={unsub:null,pub:[],s:null};
 function tvBoard(s){TVS.shown=true;TVB.s=s;const st=document.getElementById("tvStage");if(!st)return;tvStatus("");if(typeof tvMapOff==="function")tvMapOff();
   if(TVS.cur){const old=st.querySelector(".tvitem");if(old){old.classList.add("tvout");setTimeout(()=>old.remove(),1200)}TVS.cur=null}
   if(!TVB.unsub)TVB.unsub=WEB.fs.collection(`chronicles/${TVMODE}/npcPub`).onSnapshot(q=>{TVB.pub=q.docs.map(d=>({id:d.id,...d.data()}));tvBoardDraw()},e=>tvStatus("Board nejde načíst ("+(e.code||e.message)+")",true));
-  let w=document.getElementById("tvBoardWrap");if(!w){w=document.createElement("div");w.id="tvBoardWrap";w.className="tvboard tvin";w.innerHTML=`<div class="bplane tvplane" id="tvPlane"></div>`;st.appendChild(w)}
+  let w=document.getElementById("tvBoardWrap");if(!w){w=document.createElement("div");w.id="tvBoardWrap";w.className="tvboard tvin";w.innerHTML=`<div class="bplane tvplane" id="tvPlane"></div>`;st.appendChild(w);tvBoardCtl(w)}
   tvBoardDraw();
   // detail otevřené karty
   const cur=document.getElementById("tvDet"),o=s.open;
@@ -100,3 +100,24 @@ function tvBoardDraw(){const p=document.getElementById("tvPlane"),w=document.get
 function tvBoardOff(){const w=document.getElementById("tvBoardWrap");if(w){w.classList.add("tvout");w.id="";setTimeout(()=>w.remove(),1200)}const d=document.getElementById("tvDet");if(d){d.classList.add("tvout");d.id="";setTimeout(()=>d.remove(),1200)}
   if(TVB.unsub){try{TVB.unsub()}catch(e){}TVB.unsub=null}TVB.s=null}
 window.addEventListener("resize",()=>{if(TVB.s)tvBoardDraw()});
+
+/* ---------- ovládání Boardu přímo na TV ----------
+   Tažení posouvá, kolečko přibližuje, klik na kartu ji otevře (znovu = zavře), klik do prázdna zavře.
+   Stav se zapíše do tv/now (src:"tv") a hlavní okno Vypravěče se srovná, když má zapnuté „TV sleduje můj pohled“. */
+function tvBoardWrite(patch){if(typeof TVMODE==="undefined"||!TVMODE||!TVB.s)return;const s={...TVB.s,...patch,src:"tv",at:Date.now()};TVB.s=s;
+  WEB.fs.doc(`chronicles/${TVMODE}/tv/now`).set(s).catch(e=>tvStatus("TV nemůže ovládat board ("+(e.code||e.message)+")",true))}
+function tvBoardZ(w){const v=TVB.s.view||{vw:1200,vh:700};return Math.min(w.clientWidth/v.vw,w.clientHeight/v.vh)}
+function tvBoardCtl(w){let D=null;const later=()=>{clearTimeout(TVB.wT);TVB.wT=setTimeout(()=>tvBoardWrite({view:TVB.s.view}),400)};
+  w.addEventListener("pointerdown",e=>{if(e.button>0||!TVB.s)return;D={sx:e.clientX,sy:e.clientY,v:{...(TVB.s.view||{cx:0,cy:0,vw:1200,vh:700})},moved:false,card:e.target.closest&&e.target.closest("[data-bid]")};w.setPointerCapture&&w.setPointerCapture(e.pointerId)});
+  w.addEventListener("pointermove",e=>{if(!D)return;const dx=e.clientX-D.sx,dy=e.clientY-D.sy;if(!D.moved&&Math.hypot(dx,dy)<5)return;D.moved=true;const z=tvBoardZ(w);w.classList.add("dragging");
+    TVB.s={...TVB.s,view:{...D.v,cx:D.v.cx-dx/z,cy:D.v.cy-dy/z}};tvBoardDraw()});
+  w.addEventListener("pointerup",()=>{if(!D)return;const d=D;D=null;w.classList.remove("dragging");if(d.moved){later();return}
+    const id=d.card&&d.card.dataset.bid,cur=TVB.s.open&&TVB.s.open.id;let open=null;if(id&&id!==cur){const o=TVB.pub.find(x=>x.id===id);open=o?{...o}:null}
+    if(!id&&!cur)return;const s={...TVB.s,open,src:"tv"};tvBoard(s);tvBoardWrite({open})});
+  w.addEventListener("wheel",e=>{if(!TVB.s)return;e.preventDefault();const v=TVB.s.view||{cx:0,cy:0,vw:1200,vh:700},f=e.deltaY<0?1/1.15:1.15,r=w.getBoundingClientRect(),z=tvBoardZ(w);
+    const px=v.cx+(e.clientX-r.left-w.clientWidth/2)/z,py=v.cy+(e.clientY-r.top-w.clientHeight/2)/z,vw=Math.max(200,Math.min(20000,v.vw*f)),k=vw/v.vw;
+    TVB.s={...TVB.s,view:{cx:px-(px-v.cx)*k,cy:py-(py-v.cy)*k,vw,vh:v.vh*k}};tvBoardDraw();later()},{passive:false})}
+function boardTvSync(){const t=CH.tv;if(!BOARD.tv||!t||t.kind!=="board"||t.src!=="tv")return;const b=document.getElementById("board");
+  if(b&&t.view){const W=b.clientWidth,H=b.clientHeight,v=t.view,z=Math.min(W/v.vw,H/v.vh);BOARD.syncT=Date.now();BOARD.z=z;BOARD.x=W/2-v.cx*z;BOARD.y=H/2-v.cy*z;boardApply()}
+  const oid=(t.open&&t.open.id)||null;if(oid!==BOARD.open){BOARD.syncT=Date.now();BOARD.open=oid;if(liveTab("chron")&&UI.chTab==="board")render()}}
+document.addEventListener("click",e=>{if(typeof TVMODE==="undefined"||!TVMODE||!TVB.s||TVB.s.kind!=="board")return;if(e.target.closest&&e.target.closest("#tvDet")&&TVB.s.open){const s={...TVB.s,open:null,src:"tv"};tvBoard(s);tvBoardWrite({open:null})}});

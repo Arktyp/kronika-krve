@@ -39,7 +39,7 @@ async function xlBuild(npcs,chName){const EJ=await xlLoad();const wb=new EJ.Work
   XL_COLS.forEach((c,i)=>ws.getColumn(i+1).width=c[3]);for(let r=0;r<XL_RELN;r++){ws.getColumn(XL_COLS.length+1+r*3).width=20;ws.getColumn(XL_COLS.length+2+r*3).width=22;ws.getColumn(XL_COLS.length+3+r*3).width=24}
   const byId=Object.fromEntries(npcs.map(n=>[n.id,n]));const nrows=Math.max(XL_ROWS,npcs.length+20);
   npcs.forEach(n=>{const rv=n.rev||{};const rev=rv.name&&rv.img&&rv.faction?"vše povolené":rv.name&&rv.img?"jméno a fotka":rv.name?"jméno":"nic";
-    const row=XL_COLS.map(([k])=>k==="reveal"?rev:k==="id"?n.id:(n[k]??""));(n.rels||[]).slice(0,XL_RELN).forEach(r=>{row.push(byId[r.to]?.name||"",RELT[r.type]?.n||"Jiné",r.note||"")});ws.addRow(row)});
+    const row=XL_COLS.map(([k])=>k==="reveal"?rev:k==="id"?n.id:(n[k]??""));(n.rels||[]).filter(r=>byId[r.to]).slice(0,XL_RELN).forEach(r=>{row.push(byId[r.to]?.name||"",RELT[r.type]?.n||"Jiné",r.note||"")});ws.addRow(row)});
   while(ws.rowCount<nrows+2)ws.addRow([]);
   const last=nrows+2,nameCol="B",sectCol="F";
   for(let r=3;r<=last;r++){const row=ws.getRow(r);if(r%2===0)for(let c=1;c<=heads.length;c++)row.getCell(c).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFFAF7F6"}};
@@ -139,7 +139,7 @@ function relEditor(E){const others=CH.npcs.filter(n=>n.id!==E.id).sort(npcSort),
    ${others.length?`<button class="btn sm" data-act="relAdd" style="margin-top:8px">+ Přidat vztah</button>`:`<p class="small muted">Nejdřív založ další NPC.</p>`}
    ${(E.relEnded||[]).length?`<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Ukončené vztahy (${E.relEnded.length})</summary>${E.relEnded.map((r,i)=>`<div class="small" style="margin-top:6px"><span class="mdot" style="background:${RELT[r.type]?.c||"#999"};opacity:.5"></span> <s>${esc(RELT[r.type]?.n||"Jiné")} → ${esc(CH.npcs.find(n=>n.id===r.to)?.name||"?")}</s>${r.note?` – ${esc(r.note)}`:""} <button class="btn sm ghost" data-act="relRestore" data-i="${i}">obnovit</button><div class="relhist">${esc(relHistTxt(r))}</div></div>`).join("")}</details>`:""}
    ${inc.length?`<p class="small muted" style="margin:10px 0 0">Vztahy od ostatních: ${inc.map(n=>(n.rels||[]).filter(r=>r.to===E.id).map(r=>`${esc(n.name||"?")} (${esc(RELT[r.type]?.n||"Jiné")})`).join(", ")).join(", ")}</p>`:""}</details>`}
-document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||!t.dataset.rel||!NPCED.data)return;const r=(NPCED.data.rels||[])[+t.dataset.i];if(!r)return;
+document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||!t.dataset.rel||t.dataset.rel==="rev"||!NPCED.data)return;const r=(NPCED.data.rels||[])[+t.dataset.i];if(!r)return;
   if(t.dataset.rel==="type"&&r.type!==t.value)relLog(r,r.type,t.value);r[t.dataset.rel]=t.value;npcTouch();if(t.dataset.rel!=="note")setTimeout(render,0)});
 
 // ---------- síť vztahů (graf) ----------

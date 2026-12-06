@@ -1231,3 +1231,19 @@ nav.tabs .ts{display:none}
 body.athome .appfoot{display:none}
 html[data-skin="schrecknet"] .appfoot .ver{font-family:"VT323",monospace;font-size:1rem}
 @media (max-width:700px){.appfoot{justify-content:center}.appfoot .grow{display:none}.appfoot .skinname{display:none}}
+.tvboard.dragging .tvplane{transition:none}.tvboard{cursor:grab}.tvboard.dragging{cursor:grabbing}.tvboard .bcard{cursor:pointer}
+
+/* ===== Síť vztahů 2 ===== */
+.nlab{fill:var(--ink-h,#efe3e1);font-size:14px;font-weight:600;paint-order:stroke;stroke:#060304;stroke-width:5px;stroke-linejoin:round;pointer-events:none;font-family:var(--b-font,system-ui)}
+.nlab.k-pc,.nlab.k-coterie{fill:#f0d78c}.nlab.k-coterie{font-size:17px;font-family:var(--h-font,inherit);letter-spacing:.06em}
+.nlab.dim{opacity:.2}
+.nedge .nline{stroke-width:2.6;opacity:.9}
+.nedge.hl .nline{stroke-width:3.4;opacity:1}
+.nrel{font-size:12px;font-weight:700;paint-order:stroke;stroke:#060304;stroke-width:4px;stroke-linejoin:round;pointer-events:none;letter-spacing:.02em}
+.nmemb{stroke:#e0c36a;stroke-opacity:.28;stroke-width:1.6;stroke-dasharray:3 6}
+.nnode.k-coterie .ninit{fill:#f0d78c;font-size:22px}.nnode.k-pc .ninit{fill:#f0d78c}
+.nnode.sel polygon,.nnode.sel rect{stroke-width:5;filter:drop-shadow(0 0 10px rgba(224,195,106,.8))}
+.netboard.ro .nedge .hit{cursor:default}
+.tvnet{position:absolute;inset:4vh 3vw}
+.tvnet svg{display:block}
+.tvnet .nlab{font-size:17px}.tvnet .nrel{font-size:14px}
