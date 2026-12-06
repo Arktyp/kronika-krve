@@ -1201,3 +1201,7 @@ body:has(#musBar:not([hidden])) main,body:has(#musBar:not([hidden])) #view{paddi
 .nst-card label.inline{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .nst-card .nq-row{display:flex}
 .nst-card .nst-pool{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.npc-info-h{font-family:var(--h-font,inherit);font-size:.78em;letter-spacing:.16em;text-transform:uppercase;opacity:.7;margin:18px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.npctoch{margin:10px 0;border-color:rgba(var(--acc-rgb,160,20,30),.5)}
+.nst-card{margin-top:0;margin-bottom:4px}
+.nst-card input.nnum{height:38px;align-self:flex-start}

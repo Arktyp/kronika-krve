@@ -2,7 +2,7 @@
 /* Rychlý hod (zadáš počet kostek) + volitelné statistiky ve stylu V5 (Physical / Social / Mental, výjimečné hody,
    disciplíny, zdraví, vůle, hlad). Statistiky jde doplnit automaticky z klanu, generace a funkce NPC.
    Vše je v dokumentu npcs (jen Vypravěč), do npcPub se nikdy nedostane. */
-UI.nq=UI.nq||{n:5,h:0,d:0,mod:0,hun:true};UI.nstHist=UI.nstHist||{};
+UI.nq=UI.nq||{n:5,h:0,d:0,mod:0,hun:true};if(UI.nstOpen===undefined)UI.nstOpen=true;UI.nstHist=UI.nstHist||{};
 const NST_CAT={Physical:"phys",Social:"soc",Mental:"ment"};
 const NST_CATCZ={phys:["Physical","Fyzické"],soc:["Social","Společenské"],ment:["Mental","Mentální"]};
 const NST_DCAT={animalism:"soc",auspex:"ment","blood sorcery":"ment",celerity:"phys",dominate:"soc",fortitude:"phys",obfuscate:"ment",oblivion:"ment",potence:"phys",presence:"soc",protean:"phys","thin-blood alchemy":"ment"};
@@ -89,4 +89,28 @@ Object.assign(A,{
   nstClear:()=>{const E=NPCED.data;if(!E)return;if(UI.confirm!=="nst:"+E.id){UI.confirm="nst:"+E.id;render();return}UI.confirm=null;delete E.st;UI.nstWhy=null;npcTouch();render()},
   nstAdd:t=>{const E=NPCED.data;if(!E||!E.st)return;const k=t.dataset.k;(E.st[k]=E.st[k]||[]).push(k==="exc"?{n:"",v:(E.st.phys||3)+1}:{n:"",v:1});npcTouch();render()},
   nstRm:t=>{const E=NPCED.data;if(!E||!E.st)return;E.st[t.dataset.k].splice(+t.dataset.i,1);npcTouch();render()}
+});
+
+/* ---------- Moje NPC → kronika ---------- */
+function npcToChList(){return (CH.list||[]).filter(m=>chCanManage(m))}
+function npcToChPanel(n){if(UI.npcToCh!==n.id)return "";
+  if(!(typeof WEB!=="undefined"&&WEB.on))return `<div class="note" style="margin:8px 0">Kroniky fungují jen po přihlášení. <button class="btn sm ghost" data-act="npcToChX">Zavřít</button></div>`;
+  const ls=npcToChList();if(!ls.length)return `<div class="note" style="margin:8px 0">Nevedeš zatím žádnou kroniku. Založ ji v záložce Kroniky. <button class="btn sm ghost" data-act="npcToChX">Zavřít</button></div>`;
+  const sel=UI.npcToChSel&&ls.some(m=>m.id===UI.npcToChSel)?UI.npcToChSel:(CH.open&&ls.some(m=>m.id===CH.open)?CH.open:ls[0].id);UI.npcToChSel=sel;
+  return `<div class="card npctoch"><div class="inline" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="field" style="min-width:220px"><span class="label">Do kroniky</span><select id="npcToChSel">${ls.map(m=>`<option value="${esc(m.id)}"${m.id===sel?" selected":""}>${esc(m.name||"Kronika")}</option>`).join("")}</select></label>
+   <label class="inline small" style="gap:6px"><input type="checkbox" id="npcToChKeep"${UI.npcToChKeep?" checked":""}> ponechat kopii v Moje NPC</label>
+   <button class="btn pri" data-act="npcToChGo" data-id="${n.id}">${UI.npcToChKeep?"Zkopírovat":"Přesunout"}</button><button class="btn ghost" data-act="npcToChX">Zrušit</button></div>
+   <p class="small muted" style="margin:6px 0 0">V kronice bude NPC zatím celé skryté. Statistiky, disciplíny a hody se přenesou do „Hody a statistiky“, povaha, motivace a tajemství do poznámek Vypravěče.</p></div>`}
+function npcToChBody(n){const notes=[n.pers&&`Povaha: ${n.pers}`,n.motiv&&`Motivace: ${n.motiv}`,n.secret&&`Tajemství: ${n.secret}`,n.hum!=null&&n.type!=="mortal"&&`Humanita: ${n.hum}`,
+   (n.disc||[]).some(d=>(d.powers||[]).length)&&`Síly: ${(n.disc||[]).map(d=>`${d.name} – ${(d.powers||[]).map(p=>p.name||p).join(", ")}`).join("; ")}`,n.notes&&`Poznámky: ${n.notes}`].filter(Boolean).join("\n");
+  const g=nstGen(n.gen);const now=Date.now();
+  return {name:n.name||"",role:n.role||"",clan:n.clan||"",gen:g?g+".":"",desc:n.looks?`Vzhled: ${n.looks}`:"",notes,rev:{},created:now,updated:now,
+    st:{type:NST_TYPES.includes(n.type)?n.type:"neonate",phys:+n.phys||0,soc:+n.soc||0,ment:+n.ment||0,exc:(n.exc||[]).map(x=>({n:x.n||"",v:+x.v||0})),disc:(n.disc||[]).map(d=>({n:d.name||"",v:+d.v||0})),hp:+n.health||0,wp:+n.wp||0,hunger:+n.hunger||0,bp:+n.bp||0}}}
+document.addEventListener("change",e=>{if(e.target.id==="npcToChSel")UI.npcToChSel=e.target.value;else if(e.target.id==="npcToChKeep"){UI.npcToChKeep=e.target.checked;render()}});
+Object.assign(A,{
+  npcToCh:t=>{UI.npcToCh=UI.npcToCh===t.dataset.id?null:t.dataset.id;render()},npcToChX:()=>{UI.npcToCh=null;render()},
+  npcToChGo:async t=>{const n=S.npcs.find(x=>x.id===t.dataset.id),chid=UI.npcToChSel,m=(CH.list||[]).find(x=>x.id===chid);if(!n||!m)return;
+    const id=uid()+uid();try{await cloud.db.doc(`chronicles/${chid}/npcs/${id}`).set(npcToChBody(n))}catch(e){toast("Nepovedlo se uložit do kroniky.");return}
+    if(!UI.npcToChKeep){S.npcs=S.npcs.filter(x=>x.id!==n.id);touch("npcs")}UI.npcToCh=null;render();
+    toast(`${n.name||"NPC"} ${UI.npcToChKeep?"zkopírováno":"přesunuto"} do kroniky „${m.name||"Kronika"}“`)}
 });

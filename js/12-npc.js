@@ -77,13 +77,14 @@ function vNpcST(m){const cfg=npcCfg(m),q=lc(UI.npcQ2||""),list=CH.npcs.filter(n=
   const ed=E?`<div class="card npced"><div class="inline" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><b class="grow">${esc(E.name||"Nové NPC")}</b><span id="npcState" class="need ok">${NPCED.dirty?"Neuloženo":"Uloženo"}</span></div>
      <div class="inline" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn pri" data-act="npcProject">📺 Promítnout na TV</button><button class="btn" data-act="npcRevAll" data-on="1">Odhalit vše</button><button class="btn" data-act="npcRevAll" data-on="">Skrýt vše</button>
       <span style="margin-left:auto">${UI.confirm==="npcdel"?`<span class="confirm">Smazat NPC? <button class="btn sm pri" data-act="npcDelete">Smazat</button><button class="btn sm" data-act="cancel">Ne</button></span>`:`<button class="btn ghost" data-act="askCh" data-k="npcdel">Smazat</button>`}</span></div>
+     ${typeof npcStatsHtml==="function"?npcStatsHtml(E):""}
+     <div class="npc-info-h">Informace o NPC</div>
      <div class="npcedgrid"><div><div class="npcimg edit">${E.img?imgTag(E.img):NPC_SIL}</div>
        <div class="npcrow" style="margin-top:8px"><label class="field grow"><span class="label">${T("Portrait","Fotka / obrázek")}</span><input type="text" id="npc_img" data-npc="img" value="${esc(E.img||"")}" placeholder="odkaz z Google Disku"></label>${rev("img")}</div>
        <p class="small muted" style="margin:4px 0 0">Na Google Disku: Sdílet → Kdokoli s odkazem → Kopírovat odkaz.</p>
        ${cfg.imgs!=="off"?`<div class="npcrow" style="margin-top:10px"><label class="field grow"><span class="label">${T("More images","Další obrázky")}</span><textarea id="npc_imgs" data-npc="imgs" rows="2" placeholder="jeden odkaz na řádek">${esc((E.imgs||[]).join("\n"))}</textarea></label>${rev("imgs")}</div>`:""}</div>
       <div>${NPC_F.map(field).join("")}
        <label class="field" style="margin-top:10px"><span class="label">${T("Storyteller notes","Poznámky Vypravěče")} <span class="small muted">– hráči nikdy neuvidí</span></span><textarea id="npc_notes" data-npc="notes" rows="4">${esc(E.notes||"")}</textarea></label></div></div>
-     ${typeof npcStatsHtml==="function"?npcStatsHtml(E):""}
      ${typeof relEditor==="function"?relEditor(E):""}
      <details class="card" id="npcPrevD" style="margin-top:12px"><summary style="cursor:pointer"><b>Jak to vidí hráči</b></summary><div style="margin-top:10px">${npcPubOf(E,m)?npcCardPub(npcPubOf(E,m)):'<p class="small muted">Hráči o tomto NPC zatím nevědí – v jejich seznamu není.</p>'}</div></details></div>`
     :`<div class="empty">Vyber NPC vlevo, nebo založ nové.</div>`;
