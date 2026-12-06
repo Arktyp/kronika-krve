@@ -83,6 +83,7 @@ function vNpcST(m){const cfg=npcCfg(m),q=lc(UI.npcQ2||""),list=CH.npcs.filter(n=
        ${cfg.imgs!=="off"?`<div class="npcrow" style="margin-top:10px"><label class="field grow"><span class="label">${T("More images","Další obrázky")}</span><textarea id="npc_imgs" data-npc="imgs" rows="2" placeholder="jeden odkaz na řádek">${esc((E.imgs||[]).join("\n"))}</textarea></label>${rev("imgs")}</div>`:""}</div>
       <div>${NPC_F.map(field).join("")}
        <label class="field" style="margin-top:10px"><span class="label">${T("Storyteller notes","Poznámky Vypravěče")} <span class="small muted">– hráči nikdy neuvidí</span></span><textarea id="npc_notes" data-npc="notes" rows="4">${esc(E.notes||"")}</textarea></label></div></div>
+     ${typeof npcStatsHtml==="function"?npcStatsHtml(E):""}
      ${typeof relEditor==="function"?relEditor(E):""}
      <details class="card" id="npcPrevD" style="margin-top:12px"><summary style="cursor:pointer"><b>Jak to vidí hráči</b></summary><div style="margin-top:10px">${npcPubOf(E,m)?npcCardPub(npcPubOf(E,m)):'<p class="small muted">Hráči o tomto NPC zatím nevědí – v jejich seznamu není.</p>'}</div></details></div>`
     :`<div class="empty">Vyber NPC vlevo, nebo založ nové.</div>`;
