@@ -23,11 +23,13 @@ function calHoliday(s){const k=s.slice(5);if(CAL_HOL[k])return CAL_HOL[k];const 
 function calMine(){const me=calMe(),L=CH.list||[];if(!me)return [];
   return L.filter(m=>m.st===me||(m.roster||[]).some(r=>r.uid===me)||S.order.some(i=>S.chars[i]?.chron===m.id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"","cs"))}
 function calCfg(m){const c=(m&&m.cal)||{};return {wd:Array.isArray(c.wd)&&c.wd.length?c.wd:[1,2,3,4,5],games:c.games||{}}}
-function calPeople(m){const me=calMe(),out=[{uid:m.st,name:m.stName||"Vypravěč",chars:"Vypravěč",st:1}];(m.roster||[]).forEach(r=>{if(r.uid&&r.uid!==m.st)out.push({uid:r.uid,name:r.name||"Hráč",chars:(r.chars||[]).join(", ")})});
-  if(me&&!out.some(p=>p.uid===me)){out.push({uid:me,name:(WEB.user.displayName||"Já"),chars:S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id).map(c=>c.name).join(", ")})}return out}
+const calAv=uid=>CAL.av[uid]||{};
+function calPeople(m){const me=calMe(),as=calAv(m.st),out=[{uid:m.st,name:m.stName||as.nick||"Vypravěč",chars:m.stLabel||(as.chars||{})[m.id]||"Vypravěč",st:1}];
+  (m.roster||[]).forEach(r=>{if(!r.uid||r.uid===m.st)return;const a=calAv(r.uid);out.push({uid:r.uid,name:(r.alias?r.name:(a.nick||r.name))||"Hráč",chars:r.charLabel||(a.chars||{})[m.id]||(r.chars||[]).join(", ")})});
+  if(me&&!out.some(p=>p.uid===me)){const a=calAv(me);out.push({uid:me,name:a.nick||WEB.user.displayName||"Já",chars:(a.chars||{})[m.id]||S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id).map(c=>c.name).join(", ")})}return out}
 async function calRoster(m){const me=calMe();if(m.st!==me||CAL.rosterDone[m.id])return;CAL.rosterDone[m.id]=1;
   try{const [mq,cq]=await Promise.all(["members","chars"].map(x=>cloud.db.collection(`chronicles/${m.id}/${x}`).get()));const chars=cq.docs.map(d=>d.data());
-    const roster=mq.docs.map(d=>({uid:d.id,name:(d.data().alias||d.data().name||"").trim()||"Hráč",chars:chars.filter(c=>c.uid===d.id).map(c=>c.name||"").filter(Boolean),...(d.data().ord!=null?{ord:d.data().ord}:{})})).sort((a,b)=>(a.ord??999)-(b.ord??999));
+    const roster=mq.docs.map(d=>{const x=d.data();return {uid:d.id,name:(x.alias||x.name||"").trim()||"Hráč",...(x.alias?{alias:1}:{}),chars:chars.filter(c=>c.uid===d.id).map(c=>c.name||"").filter(Boolean),...(x.charLabel?{charLabel:x.charLabel}:{}),...(x.ord!=null?{ord:x.ord}:{})}}).sort((a,b)=>(a.ord??999)-(b.ord??999));
     if(JSON.stringify(roster)!==JSON.stringify(m.roster||[])){await WEB.fs.doc("chronicles/"+m.id).set({roster},{merge:true});m.roster=roster;render()}}catch(e){}}
 function calSub(uid){if(!uid||CAL.subs[uid])return;CAL.subs[uid]=WEB.fs.doc("avail/"+uid).onSnapshot(d=>{CAL.av[uid]=d.exists?d.data():{days:{}};if(UI.tab==="cal"&&!CAL.pop)render();else if(UI.tab==="home")0},()=>{CAL.av[uid]=CAL.av[uid]||{days:{}}})}
 function calEnsure(){if(!calMe())return;if(!CH.list&&!CH.loading&&typeof chLoadList==="function")chLoadList();const ms=calMine();calSub(calMe());ms.forEach(m=>{calRoster(m);calPeople(m).forEach(p=>calSub(p.uid))})}
@@ -72,7 +74,7 @@ function vCal(){const me=calMe();
   else{const m=ms.find(x=>x.id===CAL.ch),cfg=calCfg(m),isST=m.st===me||chCanManage(m),ppl=calPeople(m);
     const days=calMonthDays().filter(s=>cfg.wd.includes(calIso(calD(s)))||cfg.games[s]);
     body=`${isST?`<div class="inline calwd small"><span class="muted">Hrací dny v týdnu:</span>${CAL_WD.map((w,i)=>`<label class="netlg${cfg.wd.includes(i+1)?"":" off"}"><input type="checkbox" data-act="calWd" data-w="${i+1}"${cfg.wd.includes(i+1)?" checked":""}>${w}</label>`).join("")}<span class="muted">· Kliknutím na 🎲 v posledním sloupci naplánuješ hru.</span></div>`:""}
-     <div class="calwrap"><table class="caltab fixed" style="min-width:${180+ppl.length*96+120}px"><colgroup><col class="cold">${ppl.map(()=>"<col>").join("")}<col class="cols"></colgroup><thead><tr><th class="cald">Datum</th>${ppl.map(p=>`<th class="${p.uid===me?"me":""}"><b>${esc(p.name)}</b>${isST?(p.st?`<button class="calren" data-act="calRenST" data-name="${esc(p.name)}" title="Změnit své jméno Vypravěče">✎</button>`:`<button class="calren" data-act="calRename" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}" title="Přejmenovat, posunout nebo odebrat">✎</button>`):""}${p.chars?`<br><i>${esc(p.chars)}</i>`:""}</th>`).join("")}<th class="calsum">Může</th></tr></thead><tbody>
+     <div class="calwrap"><table class="caltab fixed" style="min-width:${180+ppl.length*96+120}px"><colgroup><col class="cold">${ppl.map(()=>"<col>").join("")}<col class="cols"></colgroup><thead><tr><th class="cald">Datum</th>${ppl.map(p=>`<th class="${p.uid===me?"me":""}"><b>${esc(p.name)}</b>${isST||p.uid===me?`<button class="calren" data-act="calPerson" data-uid="${esc(p.uid)}" title="Upravit jméno a postavu">✎</button>`:""}${p.chars?`<br><i>${esc(p.chars)}</i>`:""}</th>`).join("")}<th class="calsum">Může</th></tr></thead><tbody>
      ${calRows(days,s=>{const g=cfg.games[s],yes=ppl.filter(p=>(calEff(p.uid,s)||{}).s==="y").length,no=ppl.filter(p=>(calEff(p.uid,s)||{}).s==="n").length;
        return ppl.map(p=>calCellHtml(p.uid,s,p.uid===me,p.uid===me?calGamesElsewhere(s,m.id):[])).join("")+`<td class="calsum${yes===ppl.length?" all":no?" some":""}">${g?`<button class="gamechip${isST?"":" ro"}" ${isST?`data-act="calGame" data-d="${s}"`:"disabled"} title="${esc(g.note||"")}">🎲 ${esc(g.t||"hraje se")}</button>`:isST?`<button class="btn sm ghost calplan" data-act="calGame" data-d="${s}" title="Naplánovat hru">🎲</button>`:""}<span class="small muted">${yes}/${ppl.length}</span></td>`},s=>cfg.games[s])}</tbody></table></div>
      ${m.roster?"":`<p class="small muted">Seznam hráčů doplní Vypravěč, až si otevře Herní dny nebo svou kroniku.</p>`}`}
@@ -146,14 +148,8 @@ Object.assign(A,{
   chRen:t=>{UI.chRen=t.dataset.uid;render();setTimeout(()=>{const i=document.getElementById("chRenIn");if(i){i.focus();i.select()}},30)},
   chRenX:()=>{UI.chRen=null;render()},
   chRenSave:t=>{const v=document.getElementById("chRenIn")?.value||"";UI.chRen=null;chRename(CH.open,t.dataset.uid,v).catch(()=>toast("Přejmenování se nepovedlo."))},
-  calRename:t=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch),r=((m&&m.roster)||[]).find(x=>x.uid===t.dataset.uid),idx=((m&&m.roster)||[]).findIndex(x=>x.uid===t.dataset.uid),n=((m&&m.roster)||[]).length,noch=!r||!(r.chars||[]).length;
-    CAL.pop=null;calPopAt(t,`<div style="margin-bottom:6px"><b>Hráč v kronice</b></div>
-      <div class="inline" style="gap:6px;margin-bottom:8px"><button class="btn sm" data-act="calMove" data-uid="${esc(t.dataset.uid)}" data-d="-1"${idx<=0?" disabled":""}>◀ posunout</button><button class="btn sm" data-act="calMove" data-uid="${esc(t.dataset.uid)}" data-d="1"${idx<0||idx>=n-1?" disabled":""}>posunout ▶</button></div>
-      <div class="small muted">Jméno</div><input type="text" id="calRenIn" value="${esc(t.dataset.name||"")}" maxlength="40" style="width:100%"><div class="inline" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="calRenSave" data-uid="${esc(t.dataset.uid)}">Uložit</button></div><p class="small muted" style="margin:6px 0 0">Např. skutečné jméno, když účet používá jméno postavy. Prázdné = původní jméno účtu.</p>
-      <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">${noch?`<button class="btn sm ghost danger" data-act="calKick" data-uid="${esc(t.dataset.uid)}">Odebrat z kroniky</button><p class="small muted" style="margin:4px 0 0">Nemá v kronice žádnou postavu – třeba tvůj druhý účet nebo hráč, který odešel.</p>`:`<p class="small muted" style="margin:0">Hráč má v kronice postavu. Odebereš ho tak, že mu v Přehledu kroniky vyřadíš postavy.</p>`}</div>`,{ren:1})},
-  calRenSave:t=>{const v=document.getElementById("calRenIn")?.value||"";calPopClose();chRename(CAL.ch,t.dataset.uid,v).catch(()=>toast("Přejmenování se nepovedlo."))}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="chRenIn"){const b=document.querySelector("[data-act=chRenSave]");if(b)b.click()}if(e.key==="Enter"&&e.target.id==="calRenIn"){const b=document.querySelector("[data-act=calRenSave]");if(b)b.click()}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="chRenIn"){const b=document.querySelector("[data-act=chRenSave]");if(b)b.click()}});
 
 /* Vypravěč: vlastní jméno, pořadí sloupců, odebrání člena bez postavy */
 async function calSetST(chid,name){name=String(name||"").trim().slice(0,40);if(!name){toast("Jméno nesmí být prázdné.");return}
@@ -164,15 +160,56 @@ async function calMoveP(chid,uid,d){const m=(CH.list||[]).find(x=>x.id===chid);i
 async function calKickP(chid,uid){const m=(CH.list||[]).find(x=>x.id===chid);try{await cloud.db.doc(`chronicles/${chid}/members/${uid}`).delete();if(m&&m.roster){m.roster=m.roster.filter(x=>x.uid!==uid);await WEB.fs.doc("chronicles/"+chid).set({roster:m.roster},{merge:true})}
   if(CH.d&&CH.open===chid)CH.d.members=(CH.d.members||[]).filter(x=>x.id!==uid);render();toast("Odebráno z kroniky")}catch(e){toast("Odebrání se nepovedlo.")}}
 Object.assign(A,{
-  calRenST:t=>{CAL.pop=null;calPopAt(t,`<div style="margin-bottom:6px"><b>Tvoje jméno jako Vypravěče</b></div><input type="text" id="calSTIn" value="${esc(t.dataset.name||"")}" maxlength="40" style="width:100%"><div class="inline" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="calSTSave">Uložit</button></div><p class="small muted" style="margin:6px 0 0">Uvidí ho hráči v kalendáři a v záhlaví kroniky.</p>`,{ren:1})},
-  calSTSave:()=>{const v=document.getElementById("calSTIn")?.value||"";calPopClose();calSetST(CAL.ch,v).catch(()=>toast("Uložení se nepovedlo."))},
   calMove:t=>{calPopClose();calMoveP(CAL.ch,t.dataset.uid,+t.dataset.d)},
   calKick:t=>{if(!t.dataset.sure){t.dataset.sure="1";t.textContent="Opravdu odebrat?";return}calPopClose();calKickP(CAL.ch,t.dataset.uid)},
   chKickMem:t=>{if(UI.confirm!=="km:"+t.dataset.uid){UI.confirm="km:"+t.dataset.uid;render();return}UI.confirm=null;calKickP(CH.open,t.dataset.uid)}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="calSTIn")A.calSTSave()});
 /* Přehled kroniky: hráči bez postavy (dají se odebrat) */
 function chNoCharHtml(){const D=CH.d;if(!D||!chCanManage(D.meta))return "";const xs=(D.members||[]).filter(x=>!(D.chars||[]).some(c=>c.uid===x.id));if(!xs.length)return "";
   return `<div class="card" style="margin-bottom:12px"><div class="card-h"><span class="label">Členové bez postavy</span><span class="small muted" style="margin-left:auto">${xs.length}</span></div>
    <p class="small muted" style="margin:0 0 8px">Jsou v kronice (a v Herních dnech), ale nemají tu postavu – třeba tvůj druhý účet nebo hráč, který odešel.</p>
    ${xs.map(x=>`<div class="inline" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow"><b>${esc(x.alias||x.name||"Hráč")}</b>${x.alias&&x.name&&x.alias!==x.name?` <span class="small muted">(${esc(x.name)})</span>`:""}</span><button class="btn sm ghost danger" data-act="chKickMem" data-uid="${esc(x.id)}">${UI.confirm==="km:"+x.id?"Opravdu odebrat?":"Odebrat z kroniky"}</button></div>`).join("")}</div>`}
+
+/* ---------- úprava jména a postavy přímo v kalendáři ----------
+   Vypravěč / admin: u kohokoli (jméno a popisek postavy v této kronice; u sebe jméno Vypravěče).
+   Hráč: jen u sebe – přezdívka (platí v celé aplikaci) a jméno postavy v této kronice. */
+async function calMemberSet(chid,uid,patch){await cloud.db.doc(`chronicles/${chid}/members/${uid}`).set(patch,{merge:true});
+  const m=(CH.list||[]).find(x=>x.id===chid);if(m&&m.roster){const roster=m.roster.map(r=>{if(r.uid!==uid)return r;const o={...r};if("alias" in patch){if(patch.alias){o.name=patch.alias;o.alias=1}else{delete o.alias;CAL.rosterDone[chid]=0}}if("charLabel" in patch){if(patch.charLabel)o.charLabel=patch.charLabel;else delete o.charLabel}return o});
+    await WEB.fs.doc("chronicles/"+chid).set({roster},{merge:true});m.roster=roster}
+  if(CH.d&&CH.open===chid)(CH.d.members||[]).forEach(x=>{if(x.id===uid)Object.assign(x,patch)})}
+async function calNickSet(nick){nick=String(nick||"").trim().slice(0,40);const me=calMe(),a=CAL.av[me]=CAL.av[me]||{days:{}};const old=cloud.dispName;
+  a.nick=nick;await WEB.fs.doc("avail/"+me).set({nick},{merge:true});try{await WEB.fs.doc("users/"+me).set({nick},{merge:true})}catch(e){}
+  cloud.dispName=nick||WEB.user.displayName||WEB.user.email||"";nickUi();
+  for(const m of (CH.list||[]).filter(x=>x.st===me&&(!x.stName||x.stName===old||x.stName===WEB.user.email))){try{await WEB.fs.doc("chronicles/"+m.id).set({stName:cloud.dispName},{merge:true});m.stName=cloud.dispName}catch(e){}}}
+async function calCharLabelSet(chid,label){const me=calMe(),a=CAL.av[me]=CAL.av[me]||{days:{}};const chars={...(a.chars||{})};label=String(label||"").trim().slice(0,60);if(label)chars[chid]=label;else delete chars[chid];a.chars=chars;
+  await WEB.fs.doc("avail/"+me).set({chars},{merge:true})}
+Object.assign(A,{
+  calPerson:t=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch);if(!m)return;const me=calMe(),uid=t.dataset.uid,isST=m.st===me||chCanManage(m),ppl=calPeople(m),p=ppl.find(x=>x.uid===uid)||{},r=(m.roster||[]).find(x=>x.uid===uid),av=calAv(uid);
+    const inp=(id,lab,val,ph,hint)=>`<label class="field" style="margin-top:8px"><span class="label">${lab}</span><input type="text" id="${id}" value="${esc(val||"")}" placeholder="${esc(ph||"")}" maxlength="60"></label>${hint?`<div class="small muted" style="margin-top:2px">${hint}</div>`:""}`;
+    let h,st;
+    if(isST&&uid===m.st){st={mode:"st"};h=`<b>Vypravěč v této kronice</b>${inp("cpName","Jméno",m.stName,"např. Patrik")}${inp("cpChar","Popisek pod jménem",m.stLabel,"Vypravěč")}${uid===me?inp("cpNick","Moje přezdívka v celé aplikaci",av.nick,WEB.user.displayName||"","Takhle tě aplikace oslovuje všude."):""}`}
+    else if(isST){const idx=(m.roster||[]).findIndex(x=>x.uid===uid),n=(m.roster||[]).length,noch=!r||!(r.chars||[]).length;st={mode:"stp",uid};
+      h=`<b>${esc(p.name||"Hráč")}</b>${inp("cpName","Jméno v této kronice",r&&r.alias?r.name:"",av.nick||(r&&r.name)||"","Prázdné = jeho přezdívka / jméno účtu.")}${inp("cpChar","Postava (popisek)",r&&r.charLabel||"",(av.chars||{})[m.id]||(r&&r.chars||[]).join(", "),"Prázdné = jméno postavy z listu.")}
+       <div class="inline" style="gap:6px;margin-top:10px"><button class="btn sm" data-act="calMove" data-uid="${esc(uid)}" data-d="-1"${idx<=0?" disabled":""}>◀ posunout</button><button class="btn sm" data-act="calMove" data-uid="${esc(uid)}" data-d="1"${idx<0||idx>=n-1?" disabled":""}>posunout ▶</button></div>
+       ${uid!==me?`<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">${noch?`<button class="btn sm ghost danger" data-act="calKick" data-uid="${esc(uid)}">Odebrat z kroniky</button><p class="small muted" style="margin:4px 0 0">Nemá v kronice žádnou postavu.</p>`:`<p class="small muted" style="margin:0">Má v kronice postavu – odebereš ho vyřazením postav v Přehledu.</p>`}</div>`:""}`}
+    else{st={mode:"me"};h=`<b>Ty v této kronice</b>${inp("cpNick","Moje přezdívka (v celé aplikaci)",av.nick,WEB.user.displayName||"","Takhle tě uvidí ostatní a aplikace tě tak bude oslovovat.")}${inp("cpChar","Jméno postavy v této kronice",(av.chars||{})[m.id]||"",p.chars||"","Prázdné = jméno postavy z listu.")}`}
+    CAL.pop=null;calPopAt(t,`${h}<div class="inline" style="gap:6px;margin-top:10px"><button class="btn sm pri" data-act="calPersonSave">Uložit</button><button class="btn sm ghost" data-act="calPersonX">Zrušit</button></div>`,{person:st})},
+  calPersonX:()=>calPopClose(),
+  calPersonSave:async()=>{const P=CAL.pop&&CAL.pop.person,m=(CH.list||[]).find(x=>x.id===CAL.ch);if(!P||!m)return;const v=id=>{const e=document.getElementById(id);return e?e.value.trim():null};const nm=v("cpName"),ch=v("cpChar"),nk=v("cpNick");calPopClose();
+    try{if(P.mode==="st"){const patch={};if(nm!==null&&nm)patch.stName=nm;if(ch!==null)patch.stLabel=ch;await WEB.fs.doc("chronicles/"+m.id).set(patch,{merge:true});Object.assign(m,patch);if(CH.d&&CH.open===m.id&&CH.d.meta)Object.assign(CH.d.meta,patch);if(nk!==null&&nk!==(calAv(calMe()).nick||""))await calNickSet(nk)}
+      else if(P.mode==="stp"){await calMemberSet(m.id,P.uid,{alias:nm||"",charLabel:ch||""})}
+      else{if(nk!==null&&nk!==(calAv(calMe()).nick||""))await calNickSet(nk);if(ch!==null)await calCharLabelSet(m.id,ch)}
+      render();toast("Uloženo")}catch(e){toast("Uložení se nepovedlo"+(e.code==="permission-denied"?" – chybí oprávnění.":"."))}}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&["cpName","cpChar","cpNick"].includes(e.target.id))A.calPersonSave()});
+
+/* ---------- přezdívka v celé aplikaci ---------- */
+function nickUi(){const b=document.getElementById("fbOut");if(b&&cloud&&cloud.dispName)b.textContent=`Odhlásit (${cloud.dispName})`}
+async function nickLoad(){const me=calMe();if(!me||!WEB.fs)return;try{const d=await WEB.fs.doc("avail/"+me).get();const a=d.exists?d.data():{};CAL.av[me]=CAL.av[me]||a;
+  if(a.nick&&typeof cloud!=="undefined"&&cloud){cloud.dispName=a.nick;nickUi()}}catch(e){}}
+{const _ic=initCloud;initCloud=async function(){const r=await _ic.apply(this,arguments);try{await nickLoad();render()}catch(e){}return r}}
+{const _vs=vSet;vSet=function(){const h=_vs();if(!calMe())return h;const n=calAv(calMe()).nick||"";
+  const card=`<div class="card"><div class="card-h"><span class="label">Jak tě oslovovat</span></div><label class="field"><span class="label">Přezdívka</span><input type="text" id="setNick" value="${esc(n)}" maxlength="40" placeholder="${esc(WEB.user.displayName||WEB.user.email||"")}"></label>
+   <p class="small muted" style="margin:6px 0 10px">Takhle tě aplikace oslovuje a takhle tě uvidí ostatní v kronikách a Herních dnech. Vypravěč si tě v kronice může pojmenovat po svém.</p><button class="btn sm pri" data-act="setNickSave">Uložit</button></div>`;
+  const i=h.indexOf('<div class="card"><div class="card-h"><span class="label">Účet</span>');return i>=0?h.slice(0,i)+card+h.slice(i):h+card}}
+A.setNickSave=async()=>{const v=document.getElementById("setNick")?.value||"";try{await calNickSet(v);render();toast(v.trim()?`Budeme ti říkat „${v.trim()}“`:"Přezdívka smazána")}catch(e){toast("Uložení se nepovedlo.")}};
