@@ -19,7 +19,7 @@ function render(){
   if(UI.tab==="st"&&!ST.owner)UI.tab="chars";
   if(PEEK&&!["sheet","play","log"].includes(UI.tab))UI.tab="sheet";
   if(UI.tab==="chron"&&!(typeof WEB!=="undefined"&&WEB.on))UI.tab="chars";
-  v.innerHTML=(PEEK?peekBar():"")+({home:vHome,set:vSet,chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,wiki:vWiki,music:vMusic,io:vIO,st:vAdmin})[UI.tab]();
+  v.innerHTML=(PEEK?peekBar():"")+({home:vHome,set:vSet,chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,wiki:vWiki,cal:vCal,music:vMusic,io:vIO,st:vAdmin})[UI.tab]();
   applyCollapse();applyLock();applyMaxLen();
   document.getElementById("buy").innerHTML=buyBar();document.body.style.paddingBottom=UI.buy?"140px":"";
   UI.fresh=false;

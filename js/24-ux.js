@@ -9,7 +9,7 @@ function scrollPut(st){if(!st||!st.length)return;const v=document.getElementById
 if(typeof liveRender==="function"){const _l=liveRender;liveRender=function(){const st=scrollGrab();const r=_l.apply(this,arguments);scrollPut(st);return r}}
 
 /* Mobil: horní záložky v jednom posuvném řádku s krátkými názvy; aktivní záložka se sama posune do zorného pole. */
-const TAB_SHORT={home:"⌂",chars:"Postavy",wiz:"Průvodce",sheet:"List",play:"Hra",log:"Deník",chron:"Kroniky",wiki:"Wiki",lib:"Knihovna",npc:"NPC",io:"Záloha",set:"⚙",st:"Admin",music:"Hudba"};
+const TAB_SHORT={home:"⌂",chars:"Postavy",wiz:"Průvodce",sheet:"List",play:"Hra",log:"Deník",chron:"Kroniky",cal:"Dny",wiki:"Wiki",lib:"Knihovna",npc:"NPC",io:"Záloha",set:"⚙",st:"Admin",music:"Hudba"};
 function tabsMobile(){const n=document.getElementById("tabs");if(!n)return;
   n.querySelectorAll("button[data-tab]").forEach(b=>{if(b.querySelector(".tl"))return;const sh=TAB_SHORT[b.dataset.tab];if(!sh)return;const full=b.innerHTML;b.innerHTML=`<span class="tl">${full}</span><span class="ts">${sh}</span>`;if(!b.title)b.title=b.textContent.replace(sh,"").trim()||sh});
   const a=n.querySelector('button[aria-current="true"]');if(a&&n.scrollWidth>n.clientWidth){const l=a.offsetLeft-n.offsetLeft,r=l+a.offsetWidth;if(l<n.scrollLeft+8||r>n.scrollLeft+n.clientWidth-24)n.scrollLeft=Math.max(0,l-40)}

@@ -21,7 +21,7 @@ document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest(".ti
 function tabsList(){if(PEEK)return [["sheet","List postavy"],["play","Hra"],["log","Deník a XP"]];
   const t=[["home","⌂ Menu"],["chars","Postavy"]];if(S.draft)t.push(["wiz","Průvodce"]);
   if(cur())t.push(["sheet","List postavy"],["play","Hra"],["log","Deník a XP"]);
-  if(typeof WEB!=="undefined"&&WEB.on)t.push(["chron","Kroniky"]);
+  if(typeof WEB!=="undefined"&&WEB.on)t.push(["chron","Kroniky"]);if(typeof WEB!=="undefined"&&WEB.on)t.push(["cal","Herní dny"]);
   t.push(["wiki","Wiki"]);if(typeof musShowTab==="function"&&musShowTab())t.push(["music","Hudba"]);if(UI.tab==="lib")t.push(["lib","Knihovna"]);t.push(["npc","Moje NPC"],["set","Nastavení"]);if(ST.owner)t.push(["st","Administrace"]);return t}
 {const _r=render;render=function(){_r();hubAfterRender()}}
 function hubAfterRender(){const home=UI.tab==="home"&&!PEEK;document.body.classList.toggle("athome",home);
@@ -38,6 +38,7 @@ const HI={
   lib:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M24 12c-5-4-12-4-17-2v28c5-2 12-2 17 2 5-4 12-4 17-2V10c-5-2-12-2-17 2zM24 12v28"/><path d="M12 18h7M12 24h7M29 18h7M29 24h7"/></svg>`,
   npc:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M24 5C14 5 9 14 9 24v16l6-3 4 4 5-4 5 4 4-4 6 3V24C39 14 34 5 24 5z"/><path d="M17 23c2-2 5-2 7 0M24 23c2-2 5-2 7 0"/></svg>`,
   set:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="24" cy="24" r="6"/><path d="M24 6v6M24 36v6M6 24h6M36 24h6M11 11l4 4M33 33l4 4M37 11l-4 4M15 33l-4 4"/></svg>`,
+  cal:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="10" width="34" height="30" rx="3"/><path d="M7 18h34M16 6v8M32 6v8"/><path d="M15 26h4M22 26h4M29 26h4M15 33h4M22 33h4"/></svg>`,
   music:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 36V10l20-4v26"/><circle cx="13" cy="36" r="5"/><circle cx="33" cy="32" r="5"/><path d="M18 16l20-4"/></svg>`,
   st:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="16" cy="24" r="8"/><path d="M24 24h18M36 24v6M41 24v4"/></svg>`};
 function tile(o){return `<button class="tile${o.big?" big":""}${o.cls?" "+o.cls:""}" data-act="${o.act||"tab"}"${o.tab?` data-tab="${o.tab}"`:""}${o.id?` data-id="${esc(o.id)}"`:""}${o.go?` data-go="${o.go}"`:""}>
@@ -52,6 +53,7 @@ function vHome(){const chars=S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example)
   if(lc0)tiles.push(tile({act:"hubChron",id:lc0.id,ico:"chron",t:"Kronika",sub:lc0.name,stat:lc0.st===me?"jsi Vypravěč":"hraješ",cls:"cont"}));
   tiles.push(tile({tab:"chars",ico:"chars",t:"Postavy",sub:"Characters",stat:chars.length?`${chars.length} ${plural(chars.length,"postava","postavy","postav")}`:"založ první postavu"}));
   if(typeof WEB!=="undefined"&&WEB.on)tiles.push(tile({tab:"chron",ico:"chron",t:"Kroniky",sub:"Chronicles",stat:mine.length||play.length?[mine.length?`vedeš ${mine.length}`:"",play.length?`hraješ ${play.length}`:""].filter(Boolean).join(" · "):"přihlas se do kroniky"}));
+  if(typeof WEB!=="undefined"&&WEB.on)tiles.push(tile({tab:"cal",ico:"cal",t:"Herní dny",sub:"Kdy můžu hrát · kdy se hraje",stat:typeof calNextTxt==="function"?calNextTxt():""}));
   tiles.push(tile({tab:"wiki",ico:"lib",t:"Wiki",sub:"Klany, disciplíny, výhody",stat:`${S.lib.clans.length} klanů · ${S.lib.disciplines.length} disciplín`}));
   tiles.push(tile({tab:"npc",ico:"npc",t:"Moje NPC",sub:"Generátor a poznámky",stat:(S.npcs||[]).length?`${S.npcs.length} NPC`:""}));
   tiles.push(tile({tab:"set",ico:"set",t:"Nastavení",sub:"Vzhled, zvuky, záloha"}));

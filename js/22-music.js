@@ -8,7 +8,7 @@ function musOnTab(){return UI.tab==="music"||(UI.tab==="chron"&&UI.chTab==="musi
 function musStat(){const m=musData(),t=musTrack(MUS.cur);return t&&MUS.playing?"♪ "+t.name:m.tracks.length?`${m.tracks.length} ${plural(m.tracks.length,"skladba","skladby","skladeb")}`:"Drive, MP3 nebo YouTube"}
 function musSave(){S.music=musData();touch("music")}
 function musSynced(){musBar();if(musOnTab())render()}
-const musTrack=id=>musData().tracks.find(t=>t.id===id);
+const musTrack=id=>musData().tracks.find(t=>t.id===id)||(MUS.shared||[]).find(t=>t.id===id);
 
 /* ---------- rozpoznání odkazů ---------- */
 function musParse(u){u=String(u||"").trim();if(!u)return null;
@@ -101,7 +101,7 @@ function musRow(t,i,n){const p=musParse(t.url),on=t.id===MUS.cur,E=MUS.edit===t.
   return `<div class="mrow${on?" cur":""}${on&&MUS.playing?" on":""}" data-id="${t.id}"><button class="mplay" data-act="${on?"musToggle":"musPlayId"}" data-id="${t.id}" title="${on&&MUS.playing?"Pauza":"Přehrát"}">${on&&MUS.playing?"⏸":"▶"}</button>
    <div class="mmain"><div class="mt">${esc(t.name)}</div><div class="small muted">${p?`<span class="chip">${MUS_SRC[p.kind]}</span>`:`<span class="chip warn">neplatný odkaz</span>`}${t.grp?` <span class="chip">${esc(t.grp)}</span>`:""}</div></div>
    <span class="mdur mono small muted">${MUS.dur[t.id]?musTime(MUS.dur[t.id]):""}</span>
-   <div class="mtools"><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="-1" ${i===0?"disabled":""} title="Nahoru">↑</button><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="1" ${i===n-1?"disabled":""} title="Dolů">↓</button><button class="btn sm ghost" data-act="musEdit" data-id="${t.id}">Upravit</button><button class="btn sm ghost danger" data-act="musDel" data-id="${t.id}" title="Smazat">✕</button></div></div>`}
+   <div class="mtools"><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="-1" ${i===0?"disabled":""} title="Nahoru">↑</button><button class="btn sm ghost" data-act="musMove" data-id="${t.id}" data-d="1" ${i===n-1?"disabled":""} title="Dolů">↓</button><button class="btn sm ghost${t.shared?" on":""}" data-act="musShare" data-id="${t.id}" title="${t.shared?"Sdíleno s ostatními Vypravěči – klikni pro zrušení":"Nabídnout skladbu ostatním Vypravěčům"}">${t.shared?"✓ Sdíleno":"🔗 Sdílet"}</button><button class="btn sm ghost" data-act="musEdit" data-id="${t.id}">Upravit</button><button class="btn sm ghost danger" data-act="musDel" data-id="${t.id}" title="Smazat">✕</button></div></div>`}
 function musListHtml(){const q=musQueue();return q.length?q.map((t,i)=>musRow(t,i,q.length)).join(""):`<div class="empty">${musData().tracks.length?"V této skupině nic není.":"Zatím žádná hudba. Přidej první skladbu nahoře."}</div>`}
 function musListRefresh(){const l=document.getElementById("musList");if(l)l.innerHTML=musListHtml()}
 function vMusic(inCh){const m=musData(),grps=[...new Set(m.tracks.map(t=>t.grp).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"cs"));if(MUS.grp&&!grps.includes(MUS.grp))MUS.grp="";
@@ -116,7 +116,7 @@ function vMusic(inCh){const m=musData(),grps=[...new Set(m.tracks.map(t=>t.grp).
   ${MUS.err?`<div class="card warnbox">${esc(MUS.err)}</div>`:""}
   <div class="pills" style="margin:14px 0 8px"><button class="pill" data-act="musGrp" data-g="" aria-pressed="${!MUS.grp}">Vše <span class="muted small">${m.tracks.length}</span></button>${grps.map(g=>`<button class="pill" data-act="musGrp" data-g="${esc(g)}" aria-pressed="${MUS.grp===g}">${esc(g)} <span class="muted small">${m.tracks.filter(t=>t.grp===g).length}</span></button>`).join("")}</div>
   <p class="small muted">${MUS.grp?`Smyčka seznamu a „Další“ teď běží jen ve skupině <strong>${esc(MUS.grp)}</strong>.`:"Smyčka seznamu a „Další“ běží přes celý seznam. Výběrem skupiny je omezíš jen na ni."}</p>
-  <div class="mlist" id="musList">${musListHtml()}</div>${inCh?"</div>":"</section>"}`}
+  <div class="mlist" id="musList">${musListHtml()}</div>${musSharedHtml()}${inCh?"</div>":"</section>"}`}
 
 function musAddOne(name,url,grp){const p=musParse(url);if(!p)return false;const m=musData();m.tracks.push({id:uid(),name:(name||"").trim()||`Skladba ${m.tracks.length+1}`,url:url.trim(),grp:(grp||"").trim()});return true}
 Object.assign(A,{
@@ -140,3 +140,39 @@ Object.assign(A,{
 });
 document.addEventListener("keydown",e=>{if(e.target.id==="mu_url"&&e.key==="Enter")A.musAdd()});
 window.addEventListener("beforeunload",e=>{if(MUS.playing){e.preventDefault();e.returnValue=""}});
+
+/* ---------- sdílená hudba mezi Vypravěči ----------
+   Kolekce musicShared: {owner, ownerName, name, url, grp, at}. Sdílí se jen odkaz – soubor zůstává na Disku majitele
+   (musí mít sdílení „Kdokoli s odkazem“). Ostatní si skladbu můžou rovnou pustit nebo přidat do svého seznamu. */
+const musUid=()=>(typeof WEB!=="undefined"&&WEB.user&&WEB.user.uid)||null;
+const musSid=t=>`${musUid()}_${t.id}`;
+function musSharedDoc(t){const u=WEB.user;return {owner:u.uid,ownerName:u.displayName||(u.email||"").split("@")[0]||"Vypravěč",name:t.name,url:t.url,grp:t.grp||"",at:Date.now()}}
+async function musLoadShared(force){if(!musUid()){MUS.shared=[];return}if(MUS.sharedLoading||(MUS.shared&&!force))return;MUS.sharedLoading=true;
+  try{const q=await WEB.fs.collection("musicShared").get();MUS.shared=q.docs.map(d=>({id:"s:"+d.id,sid:d.id,...d.data()})).filter(x=>x.url)}catch(e){MUS.shared=[];MUS.sharedErr=e.code||e.message}
+  MUS.sharedLoading=false;if(musOnTab())render()}
+async function musShareOne(t,on){if(!musUid())throw new Error("offline");const ref=WEB.fs.doc("musicShared/"+musSid(t));if(on)await ref.set(musSharedDoc(t));else await ref.delete();t.shared=!!on;if(!on)delete t.shared}
+function musSharedHtml(){if(!musUid())return `<p class="small muted" style="margin-top:20px">Sdílená hudba ostatních Vypravěčů je dostupná po přihlášení.</p>`;
+  if(MUS.shared==null){setTimeout(()=>musLoadShared(),0);return `<div class="mshared"><div class="nst-h">Sdílená hudba</div><p class="small muted">Načítám…</p></div>`}
+  const me=musUid(),mine=new Set(musData().tracks.map(t=>t.url.trim())),q=wNorm(UI.musSq||"");
+  const xs=MUS.shared.filter(x=>x.owner!==me).filter(x=>!q||wNorm([x.name,x.grp,x.ownerName].join(" ")).includes(q)).sort((a,b)=>(a.grp||"~").localeCompare(b.grp||"~","cs")||a.name.localeCompare(b.name,"cs"));
+  let last=null;const rows=xs.map(x=>{const on=x.id===MUS.cur,have=mine.has((x.url||"").trim()),p=musParse(x.url);const g=(x.grp||"Bez skupiny")!==last?`<div class="mgrp">${esc(x.grp||"Bez skupiny")}</div>`:"";last=x.grp||"Bez skupiny";
+    return g+`<div class="mrow${on?" cur":""}${on&&MUS.playing?" on":""}"><button class="mplay" data-act="${on?"musToggle":"musPlayId"}" data-id="${esc(x.id)}" title="Přehrát">${on&&MUS.playing?"⏸":"▶"}</button>
+     <div class="mmain"><div class="mt">${esc(x.name)}</div><div class="small muted">${p?`<span class="chip">${MUS_SRC[p.kind]}</span>`:""} sdílí ${esc(x.ownerName||"Vypravěč")}</div></div>
+     <div class="mtools">${have?`<span class="small muted">✓ máš v seznamu</span>`:`<button class="btn sm" data-act="musTake" data-id="${esc(x.id)}">+ Do mého seznamu</button>`}</div></div>`}).join("");
+  return `<div class="mshared"><div class="inline" style="gap:10px;flex-wrap:wrap;align-items:center;margin:26px 0 8px"><div class="nst-h" style="margin:0">Sdílená hudba od ostatních Vypravěčů <span class="muted">${MUS.shared.filter(x=>x.owner!==me).length}</span></div>
+    <input type="search" id="musSq" value="${esc(UI.musSq||"")}" placeholder="Hledat (název, skupina, kdo sdílí)" style="max-width:280px"><button class="btn sm ghost" data-act="musSharedReload">↻ Načíst znovu</button>
+    ${musData().tracks.some(t=>!t.shared)?`<button class="btn sm ghost" data-act="musShareAll" style="margin-left:auto" title="${MUS.grp?`Sdílí všechny skladby ze skupiny ${esc(MUS.grp)}`:"Sdílí všechny tvé skladby"}">🔗 Sdílet ${MUS.grp?"celou skupinu":"vše"}</button>`:""}</div>
+    <p class="small muted" style="margin:0 0 8px">Skladby, které někdo sdílí tlačítkem „🔗 Sdílet“. Můžeš si je rovnou pustit, nebo přidat do svého seznamu. Sdílí se jen odkaz – soubor zůstává na Disku toho, kdo ho sdílí.</p>
+    ${MUS.sharedErr?`<div class="note">Sdílenou hudbu nejde načíst (${esc(MUS.sharedErr)}). Jsou nahraná nová pravidla Firestore?</div>`:""}
+    <div class="mlist">${rows||`<div class="empty">${q?"Nic nenalezeno.":"Zatím nikdo jiný nic nesdílí."}</div>`}</div></div>`}
+document.addEventListener("input",e=>{if(e.target.id==="musSq"){UI.musSq=e.target.value;clearTimeout(MUS.sqT);MUS.sqT=setTimeout(()=>{render();const i=document.getElementById("musSq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}});
+Object.assign(A,{
+  musShare:async t=>{const x=musData().tracks.find(y=>y.id===t.dataset.id);if(!x)return;const on=!x.shared;
+    try{await musShareOne(x,on);musSave();render();toast(on?"Skladba je sdílená s ostatními Vypravěči":"Sdílení zrušeno")}catch(e){toast("Sdílení se nepovedlo"+(e.code==="permission-denied"?" – chybí nová pravidla Firestore.":"."))}},
+  musShareAll:async()=>{const xs=musQueue().filter(t=>!t.shared&&musParse(t.url));let ok=0;for(const t of xs){try{await musShareOne(t,true);ok++}catch(e){break}}musSave();render();toast(ok?`Sdíleno ${ok} ${plural(ok,"skladba","skladby","skladeb")}`:"Sdílení se nepovedlo.")},
+  musTake:t=>{const x=(MUS.shared||[]).find(y=>y.id===t.dataset.id);if(!x)return;musAddOne(x.name,x.url,x.grp);musSave();render();toast(`„${x.name}“ přidáno do tvého seznamu`)},
+  musSharedReload:()=>{MUS.shared=null;MUS.sharedErr=null;render()}
+});
+/* úpravy a mazání sdílené skladby se propíšou i do sdílené knihovny */
+{const _es=A.musEditSave;A.musEditSave=t=>{_es(t);const x=musData().tracks.find(y=>y.id===t.dataset.id);if(x&&x.shared&&musUid())WEB.fs.doc("musicShared/"+musSid(x)).set(musSharedDoc(x)).catch(()=>{})}}
+{const _d=A.musDel;A.musDel=t=>{const x=musData().tracks.find(y=>y.id===t.dataset.id),armed=UI.confirm==="mus:"+t.dataset.id;_d(t);if(armed&&x&&x.shared&&musUid())WEB.fs.doc("musicShared/"+musSid(x)).delete().catch(()=>{})}}

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Kronika krve – pravidla databáze (fáze 3: kroniky, admin, blokace, NPC, TV, mapy)
+// Kronika krve – pravidla databáze (fáze 4: kroniky, admin, blokace, NPC, TV, mapy, handouty)
 // Vložit celé do Firebase → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -86,6 +86,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // herní dny – kdy hráč může hrát (jeden dokument na uživatele, platí pro všechny jeho kroniky)
+    match /avail/{uid} {
+      allow read: if signedIn();
+      allow write: if isMe(uid) || isAdmin();
+    }
+
+    // sdílená hudba – knihovna skladeb, kterou si Vypravěči navzájem nabízejí (jen odkazy, ne soubory)
+    match /musicShared/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+                    && request.resource.data.owner == request.auth.uid;
+      allow delete: if isAdmin() || (signedIn() && resource.data.owner == request.auth.uid);
+    }
+
     // výchozí pravidla stolu (pro postavy mimo kroniku)
     match /settings/{doc} {
       allow read: if signedIn();
@@ -135,6 +150,14 @@ service cloud.firestore {
       }
       // odhalené mapy pro hráče
       match /mapPub/{mid} {
+        allow read: if isST(chid) || isAdmin() || isMember(chid);
+        allow write: if isST(chid) || isAdmin();
+      }
+      // handouty – úplná verze (i skryté a poznámky): jen Vypravěč a admin; odhalené pro hráče
+      match /handouts/{hid} {
+        allow read, write: if isST(chid) || isAdmin();
+      }
+      match /handoutPub/{hid} {
         allow read: if isST(chid) || isAdmin() || isMember(chid);
         allow write: if isST(chid) || isAdmin();
       }
