@@ -28,3 +28,17 @@ function appFoot(){const d=document.getElementById("appfootDyn");if(!d||(typeof 
   d.innerHTML=sk+snd+dc}
 {const _r3=render;render=function(){const r=_r3.apply(this,arguments);try{appFoot()}catch(e){}return r}}
 Object.assign(A,{footDice:()=>{DICE.on=!DICE.on;diceSave();appFoot();toast(DICE.on?"Animace hodů zapnutá":"Animace hodů vypnutá")}});
+
+/* Úsporný režim: vypne pozadí s mlhou a zrnem, animace a přechodové efekty. Automaticky na slabších zařízeních. */
+const LITE={mode:"auto",fx:null};try{LITE.mode=localStorage.getItem(LKEY+"-lite")||"auto"}catch(e){}
+const liteAuto=()=>(navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2;
+const liteOn=()=>LITE.mode==="on"||(LITE.mode==="auto"&&liteAuto());
+function liteApply(){const on=liteOn();document.documentElement.classList.toggle("lite",on);
+  if(typeof FX!=="undefined"){if(on&&!LITE.fx){LITE.fx={trans:FX.trans,scene:FX.scene,appear:FX.appear};FX.trans=FX.scene=FX.appear=false}
+    else if(!on&&LITE.fx){Object.assign(FX,LITE.fx);LITE.fx=null}}}
+liteApply();
+A.liteTog=()=>{LITE.mode=liteOn()?"off":"on";try{localStorage.setItem(LKEY+"-lite",LITE.mode)}catch(e){}liteApply();render();toast(liteOn()?"Úsporný režim zapnutý – bez animací a pozadí":"Úsporný režim vypnutý")};
+{const _af=appFoot;appFoot=function(){_af();const d=document.getElementById("appfootDyn");if(d&&!d.querySelector("[data-act=liteTog]"))d.insertAdjacentHTML("beforeend",`<button class="btn sm ghost" data-act="liteTog" title="Vypne animace, mlhu a efekty – pro slabší počítač nebo telefon">${liteOn()?"⚡ úsporný režim":"✨ plné efekty"}</button>`)}}
+
+/* Živé aktualizace z cloudu: víc změn ve stejném okamžiku = jedno překreslení */
+if(typeof liveRender==="function"){const _lr=liveRender;let q=0;liveRender=function(){if(q)return;q=requestAnimationFrame(()=>{q=0;_lr()})}}

@@ -3,9 +3,7 @@
    Aplikace si pamatuje jen odkazy (Drive / MP3 / YouTube) – soubory zůstávají u tebe na Drivu. */
 const MUS={cur:null,playing:false,el:null,yt:null,ytReady:false,ytWant:null,kind:null,err:"",srcTry:0,fadeT:null,edit:null,grp:"",dur:{},ytTimer:null};
 function musData(){if(!S.music||typeof S.music!=="object")S.music={tracks:[],vol:70,mode:"one",shuffle:false};const m=S.music;m.tracks=m.tracks||[];if(m.vol==null)m.vol=70;m.mode=m.mode||"one";return m}
-function musShowTab(){return false}
 function musOnTab(){return UI.tab==="music"||(UI.tab==="chron"&&UI.chTab==="music")}
-function musStat(){const m=musData(),t=musTrack(MUS.cur);return t&&MUS.playing?"♪ "+t.name:m.tracks.length?`${m.tracks.length} ${plural(m.tracks.length,"skladba","skladby","skladeb")}`:"Drive, MP3 nebo YouTube"}
 function musSave(){S.music=musData();touch("music")}
 function musSynced(){musBar();if(musOnTab())render()}
 const musTrack=id=>musData().tracks.find(t=>t.id===id)||(MUS.shared||[]).find(t=>t.id===id);

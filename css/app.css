@@ -23,7 +23,6 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme]) body{background:radial-gradient(ellipse 120% 60% at 50% -10%,#2a0a10 0%,#0a0708 60%) fixed}}
 :root[data-theme="night"] body{background:radial-gradient(ellipse 120% 60% at 50% -10%,#1b2140 0%,#0c0f17 60%) fixed}
 :root[data-theme="parchment"] body{background:radial-gradient(ellipse 110% 70% at 50% 0%,#f1e6cf 0%,#e2d3b6 70%) fixed}
-.themesel{display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted)}.themesel select{width:auto;padding:3px 6px;font-size:.78rem;background:var(--surface);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 html,body{background:var(--bg);color:var(--ink)}
 body{font-family:var(--f-body);font-size:15px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
 *{box-sizing:border-box}
@@ -720,7 +719,7 @@ html[data-skin="schrecknet"] .hubfoot{border-top-color:var(--line);color:var(--m
 .dustfx i{position:fixed;border-radius:50%;animation:dustp 1.4s ease-out both}
 @keyframes dustp{0%{opacity:0;transform:none}12%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
 /* mobil: odlehčený styl */
-@media (max-width:700px){#bgfx .bgfog{animation:none}html.ornate nav.tabs{backdrop-filter:none}}
+@media (max-width:700px){#bgfx .bgfog{animation:none}}
 .nomotion #bgfx .bgfog,.nomotion #bgfx .bgscan,.nomotion .sec-h h2::after{animation:none!important}
 
 /* --- krev: hned po kliknutí zakryje obsah pod záložkami a steče --- */
@@ -1296,3 +1295,44 @@ html[data-skin="schrecknet"] .appfoot .ver{font-family:"VT323",monospace;font-si
 .calopts .calc.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 @media (max-width:700px){.caltab th.cald{min-width:96px}.caltab th.cald span{display:block;margin:0}.caltab thead th{min-width:70px;padding:6px}.calc{min-width:56px}.calwrap{max-height:none}}
 .calc.hol.lg{border:1px solid #666}
+
+
+/* ===== Výkon: méně náročné vykreslování =====
+   Přes celou stránku ležel pevný zrnitý filtr se „směšováním barev“ (mix-blend-mode) a lišta záložek
+   s rozmazáním pozadí (backdrop-filter). Obojí nutí prohlížeč překreslovat celou stránku při každém posunu.
+   Vzhled zůstává skoro stejný, ale posouvání a přepínání je plynulejší. */
+#bgfx{contain:strict;transform:translateZ(0)}
+#bgfx .bgfog{will-change:transform}
+#bgfx .bggrain,.hubgrain,html[data-skin="elysium"] #bgfx .bggrain,html[data-skin="elysium"] .hubgrain{mix-blend-mode:normal!important;opacity:.035}
+html.ornate nav.tabs{backdrop-filter:none}
+html.ornate .modal-bg{backdrop-filter:none}
+#musBar{backdrop-filter:none}
+/* Úsporný režim – pro slabší počítače a telefony */
+html.lite #bgfx,html.lite .hubfog,html.lite .hubgrain{display:none!important}
+html.lite *,html.lite *::before,html.lite *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+html.lite .diceov *{animation-duration:revert!important;animation-iteration-count:revert!important;transition-duration:revert!important}
+html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
+/* běžný týden, hromadné zadání, svátky přes celý řádek */
+.calweek{margin:0 0 12px}
+.calwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:10px}
+.calwkd{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600}
+.calwkopts{display:flex;flex-direction:column;gap:3px;width:100%}
+.calwkopts .calc{height:26px;min-width:0;width:100%;border:2px solid transparent;border-radius:4px;cursor:pointer;font-size:.8rem}
+.calwkopts .calc.s-none{background:var(--surface);color:var(--muted);border-color:var(--line)}
+.calwkopts .calc.on{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
+.calwkopts .calc:not(.on){opacity:.4}.calwkopts .calc:not(.on):hover{opacity:.8}
+.calbulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.calbulk input[type=date]{width:auto}.calbulk input[type=text]{flex:1;min-width:140px}.calbulk select{width:auto}
+.calc.auto{box-shadow:inset 0 0 0 2px rgba(0,0,0,.45);background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 6px,transparent 6px 12px)}
+.caltab tr.holr>td{background-color:#000;box-shadow:inset 0 2px 0 #f5c26b,inset 0 -2px 0 #f5c26b}
+.caltab tr.holr>td[class*=" s-"]{filter:brightness(.6) saturate(.7)}
+.caltab tr.holr>th.cald{box-shadow:inset 0 2px 0 #f5c26b,inset 0 -2px 0 #f5c26b,inset 4px 0 0 #f5c26b}
+.caltab tr.holr>td.calsum{color:#f5c26b}
+@media (max-width:700px){.calwk{gap:4px}.calwkopts .calc{font-size:.7rem;height:24px}}
+/* herní dny – stejně široké sloupce */
+.caltab.fixed{table-layout:fixed}
+.caltab col.cold{width:180px}.caltab col.cols{width:120px}
+.caltab.fixed thead th{min-width:0;overflow:hidden;text-overflow:ellipsis;word-break:break-word}
+.caltab.fixed .calc{min-width:0}
+.calren{background:none;border:0;color:var(--muted);cursor:pointer;padding:0 3px;font-size:.85em}.calren:hover{color:var(--acc)}
+@media (max-width:700px){.caltab col.cold{width:104px}.caltab col.cols{width:96px}.caltab.fixed thead th,.caltab.fixed td{width:auto}}

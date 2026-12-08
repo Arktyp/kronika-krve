@@ -11,7 +11,6 @@ const clanDiscs=cl=>cl&&!/libovoln/i.test(cl.disciplines)?cl.disciplines.split("
 function isClanDisc(c,dname){return clanDiscs(libFind("clans",c.clan)).map(lc).includes(lc(dname))}
 const hpMax=c=>(c.attrs.sta||0)+3+(+c.trk.hp.bonus||0);
 const wpMax=c=>(c.attrs.com||0)+(c.attrs.res||0)+(+c.trk.wp.bonus||0);
-const discDesc=n=>libFind("disciplines",n)?.desc||"";
 function parseReq(req){return String(req||"").split(",").map(s=>s.trim()).filter(Boolean).map(s=>{const neg=s.startsWith("!");s=s.replace(/^!/,"");const m=s.match(/^(.*?)\s*(\d+)?$/);return {neg,name:m[1].trim(),lvl:m[2]?+m[2]:1}})}
 // amalgam: má postava potřebné tečky?
 function reqOk(req,discDots){return parseReq(req).every(r=>r.neg?!(discDots[lc(r.name)]>0):(discDots[lc(r.name)]||0)>=r.lvl)}
@@ -59,7 +58,6 @@ const isToggle=p=>!!PBON[p.name]||((!p.pool||p.pool==="—")&&/scéna|nevypneš|
 function actList(c){c.active=c.active||[];return c.active.map(a=>{const d=c.disc.find(x=>x.id===a.d);if(!d)return null;const L=libFind("disciplines",d.name);
   const p=L?.powers.find(x=>x.name===a.n)||L?.rituals?.find(x=>x.name===a.n);if(!p)return null;const b=PBON[a.n],v=b?(b.v==="disc"?(+d.v||0):b.v):0;return {d,n:a.n,b,v}}).filter(Boolean)}
 function actBonus(c,R0){const skip=R0.skipAct||[];return actList(c).filter(x=>x.v&&x.b.on.some(k=>k===R0.a||k===R0.b)&&!skip.includes(x.n))}
-const actSum=(c,R0)=>actBonus(c,R0).reduce((s,x)=>s+x.v,0);
 function actApplicable(c,R0){return actList(c).filter(x=>x.v&&x.b.on.some(k=>k===R0.a||k===R0.b))}
 function abilitiesPlay(c){const groups=[];
   c.disc.forEach(d=>{const L=libFind("disciplines",d.name);const items=[];
@@ -71,8 +69,6 @@ function abilitiesPlay(c){const groups=[];
   return `<div class="card" style="margin-top:12px;padding:12px"><div class="inline"><span class="label">Schopnosti postavy</span><label class="small inline" style="margin-left:auto"><input type="checkbox" data-uv="autoRouse" ${UI.autoRouse?"checked":""} style="accent-color:var(--blood)"> hodit Rouse check automaticky</label></div>
   <p class="small muted" style="margin:4px 0 8px">„Zapnout“ aktivuje sílu na scénu – její bonus se pak sám přičte k hodům, kterých se týká. Klikni na „Použít“: aplikace hodí Rouse checky podle ceny a pak pool síly. Obtížnost a modifikátor se berou z hodu výše.</p>
   ${groups.map(([d,L,items])=>`<div style="margin-top:8px"><b>${esc(d.name)}</b> <span class="mono small">${"●".repeat(+d.v||0)}</span><div class="list" style="gap:4px;margin-top:4px">${items.map(it=>{const pk=poolKeys(c,it.pool);return `<div class="inline" data-tip="${esc(it.tip)}"><span class="lvl">${it.level||""}</span><span class="grow" style="min-width:0">${esc(it.n)}${it.kind==="r"?` <span class="chip">${esc(L?.ritKind||"Ritual")}</span>`:""}<span class="pline">${esc(it.pool&&it.pool!=="—"?it.pool:"bez hodu")}${it.resist&&it.resist!=="—"?" vs "+esc(it.resist):""}${it.cost?" · "+esc(it.cost):""}</span></span>${it.tog?`<button class="btn sm${it.on?" on":""}" data-act="actToggle" data-d="${d.id}" data-n="${esc(it.n)}" data-k="${it.kind}">${it.on?"Zapnuto ✓":"Zapnout"}</button>`:""}${it.tog&&!pk?"":`<button class="btn sm${pk?" pri":""}" data-act="usePower" data-d="${d.id}" data-n="${esc(it.n)}" data-k="${it.kind}">${pk?"Použít a hodit":"Použít"}</button>`}</div>`}).join("")}</div></div>`).join("")}</div>`}
-function ritPlay(c){const rows=[];c.disc.forEach(d=>{const L=libFind("disciplines",d.name);(d.rituals||[]).forEach(n=>{const r=L?.rituals?.find(x=>x.name===n);if(r)rows.push([d,L,r])})});if(!rows.length)return "";
-  return `<div class="card" style="margin-top:12px;padding:12px"><span class="label">Rituály a ceremonie</span><div class="list" style="gap:6px;margin-top:6px">${rows.map(([d,L,r])=>`<div class="inline" data-tip="${esc(ritTip(L,r))}"><span class="lvl">${r.level}</span><span class="grow">${esc(r.name)} <span class="muted small">· ${esc(d.name)} · ${esc(r.cost||"1 Rouse")}</span></span><button class="btn sm" data-act="ritPrep" data-d="${d.id}" data-n="${esc(r.name)}">Připravit hod</button></div>`).join("")}</div></div>`}
 function meritTip(m){if(!m)return "";let t=m.desc||"";const lv=Object.entries(m.lv||{});if(lv.length)t+="\n"+lv.map(([k,v])=>`${"●".repeat(+k)} ${v}`).join("\n");if(m.req)t+=`\nVyžaduje: ${m.req.replace(/!/g,"bez ")}`;if(m.reqClan)t+=`\nJen pro: ${m.reqClan}`;if(m.excl?.length)t+=`\nNelze s: ${m.excl.join(", ")}`;return t}
 function gainText(m,v){if(!m)return "";return (m.lv&&m.lv[v])||m.desc||""}
 const discMapOf=list=>Object.fromEntries(list.map(d=>[lc(d.name),+d.v||0]));
@@ -171,9 +167,6 @@ function detMissing(a,d){const S0=detSchema(a);if(!S0)return [];d=d||{};const ou
   return out}
 function detSummary(a,d){const S0=detSchema(a);if(!S0||!d)return "";const parts=S0.f.map(f=>d[f[0]]).filter(x=>String(x||"").trim());
   const ni=npcInfo(a,d);if(ni)parts.push(ni.rows.map(r=>`${r[0]} ${r[1]}`).join(", "));return parts.join(" · ")}
-function detLines(a,d){const S0=detSchema(a);if(!S0||!d)return [];const L=[];S0.f.forEach(f=>{const v=String(d[f[0]]||"").trim();if(v)L.push(`${f[1]}: ${v}`)});
-  const ni=npcInfo(a,d);if(ni){ni.extra.forEach(x=>L.push(x));L.push(`${ni.kind}, ${ni.cz} · Health ${ni.hp} · WP ${ni.wp}`);L.push("Pooly: "+ni.rows.map(r=>`${r[0]} ${r[1]}`).join(", "))}
-  if(d.note)L.push(d.note);return L}
 // formulář; scope "f" = postava (data-f), "d" = průvodce (data-df)
 function detForm(a,d,path,scope,c){const S0=detSchema(a);if(!S0)return "";d=d||{};const at=scope==="d"?"data-df":"data-f";
   const fld=f=>{const [k,l,t,o,req,hint]=f,v=d[k]||"",p=`${path}.${k}`;

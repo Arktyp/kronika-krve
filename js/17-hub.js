@@ -22,7 +22,7 @@ function tabsList(){if(PEEK)return [["sheet","List postavy"],["play","Hra"],["lo
   const t=[["home","⌂ Menu"],["chars","Postavy"]];if(S.draft)t.push(["wiz","Průvodce"]);
   if(cur())t.push(["sheet","List postavy"],["play","Hra"],["log","Deník a XP"]);
   if(typeof WEB!=="undefined"&&WEB.on)t.push(["chron","Kroniky"]);if(typeof WEB!=="undefined"&&WEB.on)t.push(["cal","Herní dny"]);
-  t.push(["wiki","Wiki"]);if(typeof musShowTab==="function"&&musShowTab())t.push(["music","Hudba"]);if(UI.tab==="lib")t.push(["lib","Knihovna"]);t.push(["npc","Moje NPC"],["set","Nastavení"]);if(ST.owner)t.push(["st","Administrace"]);return t}
+  t.push(["wiki","Wiki"]);if(UI.tab==="lib")t.push(["lib","Knihovna"]);t.push(["npc","Moje NPC"],["set","Nastavení"]);if(ST.owner)t.push(["st","Administrace"]);return t}
 {const _r=render;render=function(){_r();hubAfterRender()}}
 function hubAfterRender(){const home=UI.tab==="home"&&!PEEK;document.body.classList.toggle("athome",home);
   const v=document.getElementById("view");if(HUB.last!==UI.tab&&v&&HUB.motion){v.classList.remove("vin");void v.offsetWidth;v.classList.add("vin")}HUB.last=UI.tab;

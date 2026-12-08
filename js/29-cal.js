@@ -27,13 +27,14 @@ function calPeople(m){const me=calMe(),out=[{uid:m.st,name:m.stName||"Vypravěč
   if(me&&!out.some(p=>p.uid===me)){out.push({uid:me,name:(WEB.user.displayName||"Já"),chars:S.order.map(i=>S.chars[i]).filter(c=>c&&c.chron===m.id).map(c=>c.name).join(", ")})}return out}
 async function calRoster(m){const me=calMe();if(m.st!==me||CAL.rosterDone[m.id])return;CAL.rosterDone[m.id]=1;
   try{const [mq,cq]=await Promise.all(["members","chars"].map(x=>cloud.db.collection(`chronicles/${m.id}/${x}`).get()));const chars=cq.docs.map(d=>d.data());
-    const roster=mq.docs.map(d=>({uid:d.id,name:(d.data().name||"").trim()||"Hráč",chars:chars.filter(c=>c.uid===d.id).map(c=>c.name||"").filter(Boolean)}));
+    const roster=mq.docs.map(d=>({uid:d.id,name:(d.data().alias||d.data().name||"").trim()||"Hráč",chars:chars.filter(c=>c.uid===d.id).map(c=>c.name||"").filter(Boolean)}));
     if(JSON.stringify(roster)!==JSON.stringify(m.roster||[])){await WEB.fs.doc("chronicles/"+m.id).set({roster},{merge:true});m.roster=roster;render()}}catch(e){}}
 function calSub(uid){if(!uid||CAL.subs[uid])return;CAL.subs[uid]=WEB.fs.doc("avail/"+uid).onSnapshot(d=>{CAL.av[uid]=d.exists?d.data():{days:{}};if(UI.tab==="cal"&&!CAL.pop)render();else if(UI.tab==="home")0},()=>{CAL.av[uid]=CAL.av[uid]||{days:{}}})}
 function calEnsure(){if(!calMe())return;if(!CH.list&&!CH.loading&&typeof chLoadList==="function")chLoadList();const ms=calMine();calSub(calMe());ms.forEach(m=>{calRoster(m);calPeople(m).forEach(p=>calSub(p.uid))})}
 const calCell=(uid,s)=>((CAL.av[uid]||{}).days||{})[s]||null;
+function calEff(uid,s){const c=calCell(uid,s);if(c)return c;const w=((CAL.av[uid]||{}).week||{})[calIso(calD(s))];return w?{s:w,auto:1}:null}
 async function calSaveMine(){const me=calMe(),a=CAL.av[me]||{days:{}};a.name=WEB.user.displayName||(WEB.user.email||"").split("@")[0]||"";a.updated=Date.now();CAL.av[me]=a;
-  try{await WEB.fs.doc("avail/"+me).set({name:a.name,days:a.days||{},updated:a.updated})}catch(e){toast("Uložení se nepovedlo"+(e.code==="permission-denied"?" – chybí nová pravidla Firestore.":"."))}}
+  try{await WEB.fs.doc("avail/"+me).set({name:a.name,days:a.days||{},week:a.week||{},updated:a.updated})}catch(e){toast("Uložení se nepovedlo"+(e.code==="permission-denied"?" – chybí nová pravidla Firestore.":"."))}}
 async function calSaveCh(m,cfg){m.cal=cfg;try{await WEB.fs.doc("chronicles/"+m.id).update({cal:cfg})}catch(e){toast("Uložení se nepovedlo.")}render()}
 
 /* příští hra */
@@ -42,9 +43,16 @@ function calNextTxt(){const n=calNext();return n?`příští hra ${calFmt(n.d)}$
 
 /* ---------- pohled ---------- */
 function calMonthDays(){const [y,mo]=CAL.month.split("-").map(Number),out=[];const d=new Date(y,mo-1,1);while(d.getMonth()===mo-1){out.push(calYmd(d));d.setDate(d.getDate()+1)}return out}
-function calCellHtml(uid,s,mine,others){const c=calCell(uid,s),st=c&&c.s;const elsewhere=mine&&others.length?`<span class="calels" title="Ten den se hraje jinde">🎲 ${others.map(esc).join(", ")}</span>`:"";
-  return `<td class="calc${st?" s-"+st:""}${mine?" mine":""}"${mine?` data-act="calPick" data-d="${s}" tabindex="0" role="button" aria-label="${calFmt(s)}: ${st?CAL_ST[st][1]:"nevyplněno"}"`:""} title="${c&&c.note?esc(c.note):""}">${st?CAL_ST[st][0]:mine?'<span class="calempty">·</span>':""}${c&&c.note?`<span class="caln">${esc(c.note)}</span>`:""}${elsewhere}</td>`}
+function calCellHtml(uid,s,mine,others){const c=calEff(uid,s),st=c&&c.s;const elsewhere=mine&&others.length?`<span class="calels" title="Ten den se hraje jinde">🎲 ${others.map(esc).join(", ")}</span>`:"";
+  return `<td class="calc${st?" s-"+st:""}${mine?" mine":""}${c&&c.auto?" auto":""}"${mine?` data-act="calPick" data-d="${s}" tabindex="0" role="button" aria-label="${calFmt(s)}: ${st?CAL_ST[st][1]:"nevyplněno"}"`:""} title="${c&&c.note?esc(c.note):c&&c.auto?"podle běžného týdne":""}">${st?CAL_ST[st][0]:mine?'<span class="calempty">·</span>':""}${c&&c.note?`<span class="caln">${esc(c.note)}</span>`:""}${elsewhere}</td>`}
 function calGamesElsewhere(s,exceptId){return calMine().filter(m=>m.id!==exceptId&&calCfg(m).games[s]).map(m=>m.name||"kronika")}
+function calWeekHtml(){const me=calMe(),a=CAL.av[me]||{},w=a.week||{},open=UI.calWeekOpen!=null?UI.calWeekOpen:!Object.keys(w).length;
+  return `<details class="card calweek" id="calWeekD"${open?" open":""}><summary style="cursor:pointer"><b>Můj běžný týden</b> <span class="small muted">– vyplní všechny týdny najednou, jednotlivé dny pak jen upravíš</span></summary>
+   <div class="calwk">${CAL_WD.map((d,i)=>{const v=w[i+1]||"";return `<div class="calwkd"><span>${d}</span><div class="calwkopts">${["y","m","n","d",""].map(k=>`<button class="calc s-${k||"none"}${v===k?" on":""}" data-act="calWeek" data-w="${i+1}" data-s="${k}" title="${k?CAL_ST[k][1]:"nevyplněno"}">${k?CAL_ST[k][0]:"–"}</button>`).join("")}</div></div>`}).join("")}</div>
+   <div class="calbulk"><span class="small"><b>Hromadně</b> (dovolená, směny…):</span> od <input type="date" id="calB1"> do <input type="date" id="calB2">
+    <select id="calBS">${["y","m","n","d"].map(k=>`<option value="${k}">${CAL_ST[k][0]} – ${CAL_ST[k][1]}</option>`).join("")}<option value="">↺ vrátit na běžný týden</option></select>
+    <input type="text" id="calBN" placeholder="poznámka (nepovinné)" maxlength="60"><button class="btn sm" data-act="calBulk">Použít</button></div>
+   <p class="small muted" style="margin:6px 0 0">Dny z běžného týdne mají v tabulce přerušovaný rámeček. Když jeden den vyplníš ručně, má přednost.</p></details>`}
 function vCal(){const me=calMe();
   if(!me)return `<section class="sec"><div class="sec-h"><h2>${T("Game days","Herní dny")}</h2></div><div class="empty">Herní dny fungují po přihlášení.</div></section>`;
   if(!CAL.month){const d=new Date();CAL.month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`}
@@ -54,17 +62,18 @@ function vCal(){const me=calMe();
     <div class="pills">${ms.length>1||!ms.length?`<button class="pill" data-act="calCh" data-id="me" aria-pressed="${CAL.ch==="me"}">Moje dny</button>`:""}${ms.map(m=>`<button class="pill" data-act="calCh" data-id="${esc(m.id)}" aria-pressed="${CAL.ch===m.id}">${esc(m.name||"Kronika")}${m.st===me?' <span class="muted small">ST</span>':""}</button>`).join("")}</div>
     <button class="btn sm ghost" data-act="calIcs" title="Stáhne naplánované hry jako soubor pro Google / Outlook / Apple kalendář" style="margin-left:auto">📅 Do kalendáře (.ics)</button></div>
    ${nx?`<div class="nextgame">🎲 Příští hra: <b>${esc(calFmt(nx.d))}${nx.g.t?" v "+esc(nx.g.t):""}</b> · ${esc(nx.m.name||"")}${nx.g.note?` – ${esc(nx.g.note)}`:""}</div>`:""}
+   ${calWeekHtml()}
    <div class="callegend small">${Object.entries(CAL_ST).map(([k,[a,b]])=>`<span class="calc s-${k} lg">${a}</span> ${b}`).join(" ")} <span class="calc hol lg"></span> Svátek <span class="calc lg gamechip">🎲</span> Hraje se</div>`;
   let body;
   if(CAL.ch==="me"){const wds=new Set(ms.length?ms.flatMap(m=>calCfg(m).wd):[1,2,3,4,5,6,7]);const days=calMonthDays().filter(s=>wds.has(calIso(calD(s)))||ms.some(m=>calCfg(m).games[s]));
     body=`<p class="small muted" style="margin:4px 0 10px">Klikni do svého sloupce a vyber, jestli můžeš. Platí to pro všechny tvoje kroniky – každý Vypravěč to uvidí u sebe.${ms.length?"":" Zatím nejsi v žádné kronice, ale dny si vyplnit můžeš."}</p>
-     <div class="calwrap"><table class="caltab"><thead><tr><th class="cald">Datum</th><th>Já</th>${ms.map(m=>`<th>${esc(m.name||"Kronika")}</th>`).join("")}</tr></thead><tbody>
+     <div class="calwrap"><table class="caltab fixed" style="min-width:${180+(ms.length+1)*110}px"><colgroup><col class="cold"><col>${ms.map(()=>"<col>").join("")}</colgroup><thead><tr><th class="cald">Datum</th><th>Já</th>${ms.map(m=>`<th>${esc(m.name||"Kronika")}</th>`).join("")}</tr></thead><tbody>
      ${calRows(days,s=>calCellHtml(me,s,true,[])+ms.map(m=>{const g=calCfg(m).games[s];return `<td class="calg">${g?`<span class="gamechip">🎲 ${esc(g.t||"hraje se")}</span>`:""}</td>`}).join(""))}</tbody></table></div>`}
   else{const m=ms.find(x=>x.id===CAL.ch),cfg=calCfg(m),isST=m.st===me||chCanManage(m),ppl=calPeople(m);
     const days=calMonthDays().filter(s=>cfg.wd.includes(calIso(calD(s)))||cfg.games[s]);
     body=`${isST?`<div class="inline calwd small"><span class="muted">Hrací dny v týdnu:</span>${CAL_WD.map((w,i)=>`<label class="netlg${cfg.wd.includes(i+1)?"":" off"}"><input type="checkbox" data-act="calWd" data-w="${i+1}"${cfg.wd.includes(i+1)?" checked":""}>${w}</label>`).join("")}<span class="muted">· Kliknutím na 🎲 v posledním sloupci naplánuješ hru.</span></div>`:""}
-     <div class="calwrap"><table class="caltab"><thead><tr><th class="cald">Datum</th>${ppl.map(p=>`<th class="${p.uid===me?"me":""}"><b>${esc(p.name)}</b>${p.chars?`<br><i>${esc(p.chars)}</i>`:""}</th>`).join("")}<th class="calsum">Může</th></tr></thead><tbody>
-     ${calRows(days,s=>{const g=cfg.games[s],yes=ppl.filter(p=>(calCell(p.uid,s)||{}).s==="y").length,no=ppl.filter(p=>(calCell(p.uid,s)||{}).s==="n").length;
+     <div class="calwrap"><table class="caltab fixed" style="min-width:${180+ppl.length*96+120}px"><colgroup><col class="cold">${ppl.map(()=>"<col>").join("")}<col class="cols"></colgroup><thead><tr><th class="cald">Datum</th>${ppl.map(p=>`<th class="${p.uid===me?"me":""}"><b>${esc(p.name)}</b>${isST&&!p.st&&p.uid!==m.st?`<button class="calren" data-act="calRename" data-uid="${esc(p.uid)}" data-name="${esc(p.name)}" title="Přejmenovat hráče v této kronice">✎</button>`:""}${p.chars?`<br><i>${esc(p.chars)}</i>`:""}</th>`).join("")}<th class="calsum">Může</th></tr></thead><tbody>
+     ${calRows(days,s=>{const g=cfg.games[s],yes=ppl.filter(p=>(calEff(p.uid,s)||{}).s==="y").length,no=ppl.filter(p=>(calEff(p.uid,s)||{}).s==="n").length;
        return ppl.map(p=>calCellHtml(p.uid,s,p.uid===me,p.uid===me?calGamesElsewhere(s,m.id):[])).join("")+`<td class="calsum${yes===ppl.length?" all":no?" some":""}">${g?`<button class="gamechip${isST?"":" ro"}" ${isST?`data-act="calGame" data-d="${s}"`:"disabled"} title="${esc(g.note||"")}">🎲 ${esc(g.t||"hraje se")}</button>`:isST?`<button class="btn sm ghost calplan" data-act="calGame" data-d="${s}" title="Naplánovat hru">🎲</button>`:""}<span class="small muted">${yes}/${ppl.length}</span></td>`},s=>cfg.games[s])}</tbody></table></div>
      ${m.roster?"":`<p class="small muted">Seznam hráčů doplní Vypravěč, až si otevře Herní dny nebo svou kroniku.</p>`}`}
   return `<section class="sec"><div class="sec-h"><h2>${T("Game days","Herní dny")}</h2><span class="hint">Kdy můžeš hrát a kdy se hraje</span></div>${head}${body}</section>`}
@@ -95,9 +104,9 @@ Object.assign(A,{
   calMon:t=>{const d=+t.dataset.d;if(!d){const n=new Date();CAL.month=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}`}else{const [y,m]=CAL.month.split("-").map(Number),n=new Date(y,m-1+d,1);CAL.month=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}`}render()},
   calCh:t=>{CAL.ch=t.dataset.id;render()},
   calWd:t=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch);if(!m)return;const c=calCfg(m),w=+t.dataset.w;let wd=c.wd.includes(w)?c.wd.filter(x=>x!==w):[...c.wd,w].sort();if(!wd.length){toast("Aspoň jeden den musí zůstat.");render();return}calSaveCh(m,{wd,games:c.games})},
-  calPick:t=>{const s=t.dataset.d,c=calCell(calMe(),s)||{};
-    calPopAt(t,`<div class="small muted" style="margin-bottom:6px">${esc(calFmt(s))}${calHoliday(s)?" · "+esc(calHoliday(s)):""}</div><div class="calopts">${CAL_CYCLE.map(k=>`<button class="calc s-${k||"none"}${(c.s||"")===k?" on":""}" data-act="calSet" data-s="${k}">${k?CAL_ST[k][0]:"—"}<small>${k?CAL_ST[k][1]:"nevím"}</small></button>`).join("")}</div>
-      <input type="text" id="calNote" value="${esc(c.note||"")}" placeholder="poznámka, např. až od 19:00" maxlength="60" style="width:100%;margin-top:8px"><div class="small muted" style="margin-top:4px">Klikni na stav – uloží se i poznámka.</div>`,{d:s})},
+  calPick:t=>{const s=t.dataset.d,c=calCell(calMe(),s)||{},wk=((CAL.av[calMe()]||{}).week||{})[calIso(calD(s))];
+    calPopAt(t,`<div class="small muted" style="margin-bottom:6px">${esc(calFmt(s))}${calHoliday(s)?" · "+esc(calHoliday(s)):""}</div><div class="calopts">${CAL_CYCLE.map(k=>`<button class="calc s-${k||"none"}${(c.s||"")===k?" on":""}" data-act="calSet" data-s="${k}">${k?CAL_ST[k][0]:"↺"}<small>${k?CAL_ST[k][1]:wk?"podle týdne":"nevím"}</small></button>`).join("")}</div>
+      <input type="text" id="calNote" value="${esc(c.note||"")}" placeholder="poznámka, např. až od 19:00" maxlength="60" style="width:100%;margin-top:8px"><div class="small muted" style="margin-top:4px">Klikni na stav – uloží se i poznámka.${wk?` Běžně v tento den: <b>${CAL_ST[wk][0]}</b>.`:""}</div>`,{d:s})},
   calSet:t=>{const s=CAL.pop&&CAL.pop.d;if(!s)return;const me=calMe(),a=CAL.av[me]=CAL.av[me]||{days:{}};a.days=a.days||{};const cur=a.days[s]||{};const note=(document.getElementById("calNote")?.value||"").trim();
     const st=t.dataset.s==="__keep"?(cur.s||""):t.dataset.s;if(!st&&!note)delete a.days[s];else a.days[s]={s:st,...(note?{note}:{})};calPopClose();render();calSaveMine()},
   calGame:t=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch);if(!m)return;const s=t.dataset.d,g=calCfg(m).games[s]||{};
@@ -107,7 +116,12 @@ Object.assign(A,{
   calGameSave:()=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch),s=CAL.pop&&CAL.pop.d;if(!m||!s)return;const c=calCfg(m),games={...c.games};const t0=(document.getElementById("calGT")?.value||"").trim(),n=(document.getElementById("calGN")?.value||"").trim();
     games[s]={...(t0?{t:t0}:{}),...(n?{note:n}:{})};calPopClose();calSaveCh(m,{wd:c.wd,games});toast(`Hra naplánovaná: ${calFmt(s)}`)},
   calGameDel:()=>{const m=(CH.list||[]).find(x=>x.id===CAL.ch),s=CAL.pop&&CAL.pop.d;if(!m||!s)return;const c=calCfg(m),games={...c.games};delete games[s];calPopClose();calSaveCh(m,{wd:c.wd,games})},
-  calIcs:()=>calIcs()
+  calIcs:()=>calIcs(),
+  calWeek:t=>{const me=calMe(),a=CAL.av[me]=CAL.av[me]||{days:{}};a.week={...(a.week||{})};const w=t.dataset.w,k=t.dataset.s;if(k)a.week[w]=k;else delete a.week[w];render();calSaveMine()},
+  calBulk:()=>{const d1=document.getElementById("calB1").value,d2=document.getElementById("calB2").value||d1,k=document.getElementById("calBS").value,n=(document.getElementById("calBN").value||"").trim();
+    if(!d1){toast("Vyber datum „od“.");return}const a=calD(d1<=d2?d1:d2),b=calD(d1<=d2?d2:d1);if((b-a)/864e5>400){toast("Rozsah je moc dlouhý (max. rok).");return}
+    const me=calMe(),av=CAL.av[me]=CAL.av[me]||{days:{}};av.days={...(av.days||{})};let cnt=0;for(const x=new Date(a);x<=b;x.setDate(x.getDate()+1)){const s=calYmd(x);if(k)av.days[s]={s:k,...(n?{note:n}:{})};else delete av.days[s];cnt++}
+    render();calSaveMine();toast(`${k?"Nastaveno":"Vráceno na běžný týden"}: ${cnt} ${plural(cnt,"den","dny","dní")}`)}
 });
 
 /* „Příští hra“ v kronice – nad záložkami kroniky */
@@ -118,3 +132,21 @@ A.calOpenCh=()=>{CAL.ch=CH.open;A.tab({dataset:{tab:"cal"}})};
 {const _h=vHome;vHome=function(){const h=_h();if(!calMe())return h;calEnsure();const n=calNext();if(!n)return h;
   const b=`<button class="nextgame home" data-act="tab" data-tab="cal">🎲 Příští hra: <b>${esc(calFmt(n.d))}${n.g.t?" v "+esc(n.g.t):""}</b> · ${esc(n.m.name||"")}</button>`;
   const i=h.indexOf('<div class="hubgrid');return i>=0?h.slice(0,i)+b+h.slice(i):b+h}}
+document.addEventListener("toggle",e=>{if(e.target.id==="calWeekD")UI.calWeekOpen=e.target.open},true);
+
+/* přejmenování hráče Vypravěčem: pole alias v members/{uid} (hráčovo vlastní name se při přihlášení přepisuje, alias ne) */
+async function chRename(chid,uid,name){name=String(name||"").trim().slice(0,40);
+  await cloud.db.doc(`chronicles/${chid}/members/${uid}`).set({alias:name},{merge:true});
+  const m=(CH.list||[]).find(x=>x.id===chid);if(m&&m.roster){const roster=m.roster.map(r=>r.uid===uid?{...r,name:name||r.name}:r);await WEB.fs.doc("chronicles/"+chid).set({roster},{merge:true});m.roster=roster}
+  if(CH.d&&CH.open===chid){(CH.d.members||[]).forEach(x=>{if(x.id===uid)x.alias=name})}CAL.rosterDone[chid]=0;render();toast(name?`Hráč přejmenován na „${name}“`:"Jméno vráceno na původní")}
+function chWhoCell(s){const me=chMe();if(s.uid===me)return "ty";const mem=((CH.d&&CH.d.members)||[]).find(x=>x.id===s.uid),nm=(mem&&mem.alias)||s.who||(mem&&mem.name)||"—";
+  if(UI.chRen===s.uid)return `<span class="inline" style="gap:4px"><input type="text" id="chRenIn" value="${esc(nm==="—"?"":nm)}" maxlength="40" style="width:130px" aria-label="Jméno hráče"><button class="btn sm pri" data-act="chRenSave" data-uid="${esc(s.uid)}">OK</button><button class="btn sm ghost" data-act="chRenX">×</button></span>`;
+  return `${esc(nm)}${mem&&mem.alias&&s.who&&mem.alias!==s.who?` <span class="small muted" title="Jméno účtu">(${esc(s.who)})</span>`:""} <button class="calren" data-act="chRen" data-uid="${esc(s.uid)}" title="Přejmenovat hráče v této kronice">✎</button>`}
+Object.assign(A,{
+  chRen:t=>{UI.chRen=t.dataset.uid;render();setTimeout(()=>{const i=document.getElementById("chRenIn");if(i){i.focus();i.select()}},30)},
+  chRenX:()=>{UI.chRen=null;render()},
+  chRenSave:t=>{const v=document.getElementById("chRenIn")?.value||"";UI.chRen=null;chRename(CH.open,t.dataset.uid,v).catch(()=>toast("Přejmenování se nepovedlo."))},
+  calRename:t=>{CAL.pop=null;calPopAt(t,`<div style="margin-bottom:6px"><b>Jméno hráče v kronice</b></div><input type="text" id="calRenIn" value="${esc(t.dataset.name||"")}" maxlength="40" style="width:100%"><div class="inline" style="gap:6px;margin-top:8px"><button class="btn sm pri" data-act="calRenSave" data-uid="${esc(t.dataset.uid)}">Uložit</button></div><p class="small muted" style="margin:6px 0 0">Např. skutečné jméno, když účet používá jméno postavy. Prázdné = původní jméno účtu.</p>`,{ren:1})},
+  calRenSave:t=>{const v=document.getElementById("calRenIn")?.value||"";calPopClose();chRename(CAL.ch,t.dataset.uid,v).catch(()=>toast("Přejmenování se nepovedlo."))}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="chRenIn"){const b=document.querySelector("[data-act=chRenSave]");if(b)b.click()}if(e.key==="Enter"&&e.target.id==="calRenIn"){const b=document.querySelector("[data-act=calRenSave]");if(b)b.click()}});

@@ -21,7 +21,6 @@ function fxApply(){const h=document.documentElement;h.dataset.skin=FX.skin;h.cla
   if(FX.skin!=="classic"){h.dataset.theme="dark"}else{let v="dark";try{v=localStorage.getItem(LKEY+"-theme")||"dark"}catch(e){}if(typeof applyTheme==="function")applyTheme(v)}
   if(!document.getElementById("bgfx")){const d=document.createElement("div");d.id="bgfx";d.setAttribute("aria-hidden","true");d.innerHTML='<div class="bgfog"></div><div class="bggrain"></div><div class="bgscan"></div>';document.body.prepend(d)}}
 const fxOn=k=>FX[k]&&FX.skin!=="classic"&&HUB.motion&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches);
-const isSN=()=>FX.skin==="schrecknet";
 
 // horní okraj obsahu = spodek lišty záložek (efekty přechodu běží jen pod ní)
 function fxTop(){const n=document.getElementById("tabs");if(!n||document.body.classList.contains("athome"))return 0;return Math.max(0,Math.round(n.getBoundingClientRect().bottom))}

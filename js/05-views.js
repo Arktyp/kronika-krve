@@ -1,5 +1,4 @@
 /* ===================== RENDER ===================== */
-function tabsList(){if(PEEK)return [["sheet","List postavy"],["play","Hra"],["log","Deník a XP"]];const t=[["chars","Postavy"]];if(S.draft)t.push(["wiz","Průvodce"]);const r=t.concat([["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["npc","NPC"],["lib","Knihovna"],["io","Záloha"]]);if(typeof WEB!=="undefined"&&WEB.on)r.splice(1,0,["chron","Kroniky"]);if(ST.owner)r.push(["st","Administrace"]);return r}
 // nejvyšší délka textů z hlavičky (kvůli PDF)
 const MAXLEN={name:30,player:40,chronicle:40,concept:50,clan:40,predator:40,generation:12,sire:40,ambition:60,desire:60,embrace:30};
 const MAXLAB={name:"Name",player:"Player",chronicle:"Chronicle",concept:"Concept",clan:"Clan",predator:"Predator Type",generation:"Generation",sire:"Sire",ambition:"Ambition",desire:"Desire",embrace:"Embraced"};
