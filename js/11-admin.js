@@ -42,7 +42,13 @@ function vAdmin(){if(!ST.owner)return "";
   const sub=[["users","Uživatelé"],["players","Postavy hráčů"],["chron","Kroniky"],["set","Nastavení"]];
   const nav=`<div class="inline admnav" style="gap:6px;margin-bottom:14px;flex-wrap:wrap">${sub.map(([k,l])=>`<button class="btn${ADM.view===k?" pri":""}" data-act="admView" data-v="${k}">${l}</button>`).join("")}</div>`;
   if(ADM.view==="players")return nav+vST();
+  if(ADM.view==="set"){if(typeof musCfgLoad==="function"&&!MUSCFG.loaded)musCfgLoad().then(render)}
   if(ADM.view==="set")return nav+`<section class="sec"><div class="sec-h"><h2>Nastavení aplikace</h2></div>
+    <div class="card"><div class="card-h"><span class="label">Hudba z Google Disku</span><span class="small muted" style="margin-left:auto">${MUSCFG.driveKey?"klíč nastaven":"bez vlastního klíče"}</span></div>
+     <p class="small" style="margin:0 0 8px">Disk běžné přehrávání v aplikacích často blokuje. Spolehlivě to jde přes <b>Google Drive API</b> s klíčem (zdarma):</p>
+     <ol class="small" style="margin:0 0 8px;padding-left:20px"><li>Otevři <b>console.cloud.google.com</b> a nahoře vyber projekt <b>kronika-krve</b>.</li><li><b>APIs &amp; Services → Library</b> → vyhledej <b>Google Drive API</b> → <b>Enable</b>.</li><li><b>APIs &amp; Services → Credentials → Create credentials → API key</b>.</li><li>U klíče nastav <b>Website restrictions</b> na adresu aplikace (např. <span class="mono">https://arktyp.github.io/*</span>) a <b>API restrictions</b> jen na Google Drive API.</li><li>Klíč vlož sem a ulož.</li></ol>
+     <div class="inline" style="gap:8px;flex-wrap:wrap"><input type="text" id="admDrive" value="${esc(MUSCFG.driveKey)}" placeholder="API klíč Google Drive" style="flex:1;min-width:240px"><button class="btn pri" data-act="admDriveSave">Uložit</button></div>
+     <p class="small muted" style="margin:8px 0 0">Klíč čte jen soubory sdílené „Kdokoli s odkazem“, k ničemu jinému se nedostane. Bez klíče aplikace zkusí jiné cesty a nakonec vložený přehrávač Disku (bez smyčky).</p></div>
     <div class="card"><div class="card-h"><span class="label">Mapový podklad</span><span class="small muted" style="margin-left:auto">${MAPCFG.cartoKey?"používá se tmavá mapa CARTO":"používá se OpenStreetMap ztmavený filtrem"}</span></div>
      <p class="small" style="margin:0 0 8px">Nepovinné. S klíčem od CARTO budou mapy v hezčím tmavém stylu (Dark Matter). Klíč je zdarma a bez registrace: otevři <b>carto.com/basemaps/apikey</b>, vyplň formulář a jako web zadej adresu aplikace. Klíč sem vlož a ulož. Bez klíče mapy fungují dál, jen v jednodušším ztmaveném stylu.</p>
      <div class="inline" style="gap:8px;flex-wrap:wrap"><input type="text" id="admCarto" value="${esc(MAPCFG.cartoKey)}" placeholder="API klíč CARTO" style="flex:1;min-width:240px"><button class="btn pri" data-act="admCartoSave">Uložit</button></div></div></section>`;
@@ -69,6 +75,7 @@ function vAdmin(){if(!ST.owner)return "";
 
 Object.assign(A,{
   admView:t=>{ADM.view=t.dataset.v;UI.confirm=null;render()},
+  admDriveSave:async()=>{const k=(document.getElementById("admDrive")?.value||"").trim();try{await cloud.db.doc("config/media").set({driveKey:k,updated:Date.now()});MUSCFG.driveKey=k;MUSCFG.loaded=true;toast(k?"Klíč uložen – hudba z Disku půjde přes Drive API":"Klíč odebrán");render()}catch(e){toast("Uložení se nepovedlo.")}},
   admCartoSave:async()=>{const k=(document.getElementById("admCarto")?.value||"").trim();try{await cloud.db.doc("config/maps").set({cartoKey:k,updated:Date.now()});MAPCFG.cartoKey=k;if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}toast(k?"Klíč uložen – mapy použijí CARTO":"Klíč smazán – mapy použijí OpenStreetMap");render()}catch(e){toast("Uložení se nepovedlo.")}},admRefresh:()=>admLoad(),
   admBlock:t=>admBlock(t.dataset.u,true),admUnblock:t=>admBlock(t.dataset.u,false),admRole:t=>admRole(t.dataset.u,!!t.dataset.on),admDelete:t=>admDelete(t.dataset.u),
   admToggle:t=>{ADM.open=ADM.open===t.dataset.u?null:t.dataset.u;if(ADM.open)admCharChron(ADM.open);render()},

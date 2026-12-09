@@ -48,7 +48,9 @@ Object.assign(A,{
 function webBoot(){
   if(!WEB.on){setStatus("local","Uloženo v tomto prohlížeči (Firebase není nastavený)");return}
   firebase.initializeApp(FIREBASE_CONFIG);WEB.auth=firebase.auth();WEB.fs=firebase.firestore();
-  try{WEB.fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+  // TV okno běží bez offline mezipaměti: jinak se s hlavním oknem přetahuje o „hlavní“ spojení
+  // a když je jedno z oken na pozadí (streamuješ TV), načítání ve druhém se může zaseknout.
+  if(!new URLSearchParams(location.search).get("tv"))try{WEB.fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
   setStatus("busy","Přihlašuji…");
   WEB.auth.onAuthStateChanged(async u=>{
     if(!u){showLogin(typeof TVMODE!=="undefined"&&TVMODE?"TV okno: přihlas se účtem Vypravěče této kroniky.":"");if(typeof tvStatus==="function")tvStatus("");setStatus("local","Nepřihlášen");return}

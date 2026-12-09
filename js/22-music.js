@@ -14,7 +14,11 @@ function musParse(u){u=String(u||"").trim();if(!u)return null;
   m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/)||u.match(/drive\.usercontent\.google\.com\/.*[?&]id=([\w-]{20,})/);if(m)return {kind:"drive",id:m[1]};
   if(/^https?:\/\//i.test(u))return {kind:"url",url:u};return null}
 const MUS_SRC={yt:"YouTube",drive:"Drive",url:"Odkaz"};
-function musSrcs(p){if(p.kind==="drive")return [`https://drive.usercontent.google.com/download?id=${p.id}&export=download`,`https://drive.google.com/uc?export=download&id=${p.id}`,`https://docs.google.com/uc?export=open&id=${p.id}`];return [p.url]}
+const MUSCFG={driveKey:"",loaded:false};
+async function musCfgLoad(){if(MUSCFG.loaded||typeof WEB==="undefined"||!WEB.fs)return;MUSCFG.loaded=true;try{const d=await WEB.fs.doc("config/media").get();MUSCFG.driveKey=d.exists?String(d.data().driveKey||"").trim():""}catch(e){}}
+/* Disk: nejspolehlivější je Google Drive API (vlastní klíč z Administrace, jinak zkusí klíč Firebase), pak staré přímé odkazy */
+function musDriveApi(id){const ks=[...new Set([MUSCFG.driveKey,(typeof FIREBASE_CONFIG!=="undefined"&&FIREBASE_CONFIG.apiKey)||""].filter(Boolean))];return ks.map(k=>`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${encodeURIComponent(k)}`)}
+function musSrcs(p){if(p.kind==="drive")return [...musDriveApi(p.id),`https://drive.usercontent.google.com/download?id=${p.id}&export=download`,`https://drive.google.com/uc?export=download&id=${p.id}`,`https://docs.google.com/uc?export=open&id=${p.id}`];return [p.url]}
 const musTime=s=>!isFinite(s)||s<0?"–:––":`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
 
 /* ---------- audio prvek (mimo #view) ---------- */
@@ -23,6 +27,7 @@ function musEl(){if(MUS.el)return MUS.el;const a=new Audio();a.preload="auto";a.
   a.addEventListener("ended",musEnded);
   a.addEventListener("error",()=>{if(MUS.kind!=="audio"||!MUS.cur)return;const p=musParse(musTrack(MUS.cur)?.url),srcs=p?musSrcs(p):[];
     if(MUS.srcTry+1<srcs.length){MUS.srcTry++;a.src=srcs[MUS.srcTry];a.play().catch(()=>{});return}
+    if(p&&p.kind==="drive"){musDriveFrame(p.id);return}
     musFail(p&&p.kind==="drive"?"Drive soubor nejde přehrát. Zkontroluj sdílení „Kdokoli s odkazem“. U větších souborů Drive někdy přehrávání odmítne, pak pomůže YouTube nebo menší MP3.":"Odkaz nejde přehrát. Musí vést přímo na zvukový soubor (MP3, OGG…).")});
   a.addEventListener("playing",()=>{MUS.err="";MUS.playing=true;musBar()});a.addEventListener("pause",()=>{if(MUS.kind==="audio"){MUS.playing=false;musBar()}});
   document.body.appendChild(a);return a}
@@ -46,8 +51,8 @@ function musVol(){return Math.max(0,Math.min(100,+musData().vol||0))}
 function musSetVolRaw(v){if(MUS.kind==="audio"&&MUS.el)MUS.el.volume=v/100;else if(MUS.kind==="yt"&&MUS.yt&&MUS.ytReady)MUS.yt.setVolume(v)}
 function musFade(from,to,ms,done){clearInterval(MUS.fadeT);const t0=performance.now();musSetVolRaw(from);
   MUS.fadeT=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms);musSetVolRaw(from+(to-from)*k);if(k>=1){clearInterval(MUS.fadeT);MUS.fadeT=null;done&&done()}},40)}
-function musHalt(){clearInterval(MUS.fadeT);clearInterval(MUS.ytTimer);if(MUS.el){MUS.el.pause();MUS.el.removeAttribute("src");MUS.el.load()}if(MUS.yt&&MUS.ytReady)try{MUS.yt.stopVideo()}catch(e){}MUS.playing=false}
-function musPlay(id){const t=musTrack(id);if(!t)return;const p=musParse(t.url);if(!p){musFail(`„${t.name}“ nemá platný odkaz.`);return}
+function musHalt(){musFrameOff();clearInterval(MUS.fadeT);clearInterval(MUS.ytTimer);if(MUS.el){MUS.el.pause();MUS.el.removeAttribute("src");MUS.el.load()}if(MUS.yt&&MUS.ytReady)try{MUS.yt.stopVideo()}catch(e){}MUS.playing=false}
+function musPlay(id){const t=musTrack(id);if(!t)return;if(!MUSCFG.loaded){musCfgLoad().then(()=>musPlay(id));return}const p=musParse(t.url);if(!p){musFail(`„${t.name}“ nemá platný odkaz.`);return}
   const start=()=>{musHalt();MUS.cur=id;MUS.err="";MUS.srcTry=0;const v=musVol();
     if(p.kind==="yt"){MUS.kind="yt";if(MUS.el)MUS.el.pause();musYt(p.id,0).then(()=>{if(MUS.ytReady)musFade(0,v,1200)})}
     else{MUS.kind="audio";const a=musEl();a.loop=false;a.src=musSrcs(p)[0];a.volume=0;a.play().then(()=>musFade(0,musVol(),1200)).catch(e=>{if(e&&e.name==="NotAllowedError")musFail("Prohlížeč zablokoval spuštění zvuku – klikni znovu na ▶.")})}
@@ -174,3 +179,11 @@ Object.assign(A,{
 /* úpravy a mazání sdílené skladby se propíšou i do sdílené knihovny */
 {const _es=A.musEditSave;A.musEditSave=t=>{_es(t);const x=musData().tracks.find(y=>y.id===t.dataset.id);if(x&&x.shared&&musUid())WEB.fs.doc("musicShared/"+musSid(x)).set(musSharedDoc(x)).catch(()=>{})}}
 {const _d=A.musDel;A.musDel=t=>{const x=musData().tracks.find(y=>y.id===t.dataset.id),armed=UI.confirm==="mus:"+t.dataset.id;_d(t);if(armed&&x&&x.shared&&musUid())WEB.fs.doc("musicShared/"+musSid(x)).delete().catch(()=>{})}}
+
+/* Záložní přehrávání: vložený přehrávač Disku. Spouští se klepnutím přímo v okénku (Google to jinak nedovolí),
+   smyčku a prolínání v něm aplikace ovládat nemůže. */
+function musDriveFrame(id){MUS.kind="frame";MUS.playing=false;MUS.err="";const b=document.getElementById("musBar");if(!b)return;let f=document.getElementById("musFrame");
+  if(!f){f=document.createElement("div");f.id="musFrame";f.className="musframe";b.insertBefore(f,b.firstChild)}
+  f.innerHTML=`<iframe src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay" title="Přehrávač Disku"></iframe><div class="small">Tento soubor přehraje jen přehrávač Disku – <b>spusť ho ▶ v okénku</b>. Smyčka a prolínání u něj nefungují.${ST&&ST.owner?" Pro plné ovládání nastav v Administraci klíč Google Drive API.":""}</div>`;
+  musBar();const pp=document.getElementById("musPP");if(pp)pp.disabled=true}
+function musFrameOff(){const f=document.getElementById("musFrame");if(f)f.remove();const pp=document.getElementById("musPP");if(pp)pp.disabled=false}

@@ -54,15 +54,16 @@ async function chLoadList(){if(!cloud?.db)return;CH.loading=true;
     CH.list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"cs"));CH.err=""}
   catch(e){CH.err="Kroniky se nepodařilo načíst – nahrál jsi nová pravidla Firestore?";CH.list=CH.list||[]}
   CH.loading=false;render()}
-async function chOpen(chid){try{localStorage.setItem(LKEY+"-lastch",chid)}catch(e){}if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null;BOARD.open=null;BOARD.tv=false;BOARD.init=null;CH.maps=[];CH.mapItems=[];CH.mapPub=[];Object.assign(MAPS,{sel:null,item:null,mode:"select",draft:[],open:null,edit:false,tv:false,dirty:false});if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}CH.hds=[];CH.hdPub=[];CH.hdInit=false;HDED.id=null;HDED.data=null;HDED.dirty=false;UI.hdView=null}CH.open=chid;CH.d={loading:true};UI.confirm=null;render();
-  try{const md=await cloud.db.doc("chronicles/"+chid).get();if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
+async function chOpen(chid){try{localStorage.setItem(LKEY+"-lastch",chid)}catch(e){}if(LIVE.chid!==chid){chUnlive();CH.sel={};CH.npcs=[];CH.pub=[];CH.pubInit=false;CH.tv=null;NPCED.id=null;NPCED.data=null;UI.npcView=null;BOARD.open=null;BOARD.tv=false;BOARD.init=null;CH.maps=[];CH.mapItems=[];CH.mapPub=[];Object.assign(MAPS,{sel:null,item:null,mode:"select",draft:[],open:null,edit:false,tv:false,dirty:false});if(MAPS.map){MAPS.map.remove();MAPS.map=null;MAPS.mapId=null}CH.hds=[];CH.hdPub=[];CH.hdInit=false;HDED.id=null;HDED.data=null;HDED.dirty=false;UI.hdView=null}CH.open=chid;const tok=CH.tok=(CH.tok||0)+1;CH.d={loading:true,since:Date.now()};UI.confirm=null;render();setTimeout(()=>{if(CH.tok===tok&&CH.d&&CH.d.loading)render()},4500);
+  const TO=(p)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),12000))]);
+  try{const md=await TO(cloud.db.doc("chronicles/"+chid).get());if(CH.tok!==tok)return;if(!md.exists)throw new Error("gone");const meta={id:chid,...md.data()};CH.meta[chid]=meta;
     const d={meta,members:[],chars:[],requests:[]};
-    if(chCanManage(meta)){const [m,c,r]=await Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get()));
+    if(chCanManage(meta)){const [m,c,r]=await TO(Promise.all(["members","chars","requests"].map(x=>cloud.db.collection(`chronicles/${chid}/${x}`).get())));if(CH.tok!==tok)return;
       d.members=m.docs.map(x=>({id:x.id,...x.data()}));d.chars=c.docs.map(x=>({id:x.id,...x.data()}));d.requests=r.docs.map(x=>({id:x.id,...x.data()}));
       d.chars.sort((a,b)=>String(a.name).localeCompare(String(b.name),"cs"));d.chars.forEach(x=>{if(CH.sel[x.id]===undefined)CH.sel[x.id]=true})}
     CH.d=d;if(LIVE.chid!==chid){if(chCanManage(meta)){chLive(chid);npcLive(chid,true);mapLive(chid,true);hdLive(chid,true)}else{chUnlive();LIVE.chid=chid;npcLive(chid,false);mapLive(chid,false);hdLive(chid,false)}}}
-  catch(e){CH.d={err:e.message==="gone"?"Kronika už neexistuje.":"Kroniku se nepodařilo načíst."}}
-  render()}
+  catch(e){if(CH.tok!==tok)return;if(e.message==="timeout"&&!CH.retried){CH.retried=true;return chOpen(chid)}CH.d={err:e.message==="gone"?"Kronika už neexistuje.":e.message==="timeout"?"Načítání trvá moc dlouho – spojení je asi vytížené.":"Kroniku se nepodařilo načíst."}}
+  CH.retried=false;render()}
 const chRef=(u,docId)=>cloud.db.doc(`data/users/${u}/${docId}`);
 async function chSumWrite(chid,u,c,who){await cloud.db.doc(`chronicles/${chid}/chars/c_${c.id}`).set(chSum(u,c,who),{merge:true})}
 
@@ -193,8 +194,8 @@ function vChron(){
     <div class="inline" style="margin-top:10px"><button class="btn pri" data-act="chCreate">Založit kroniku</button></div></details></section>`}
 function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
   const back=`<button class="btn" data-act="chBack">← Všechny kroniky</button>`;
-  if(D.loading)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="muted">Načítám…</p></section>`;
-  if(D.err)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="note">${esc(D.err)}</p></section>`;
+  if(D.loading)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="muted">Načítám…</p>${Date.now()-(D.since||0)>4000?`<p class="small muted">Trvá to déle než obvykle. <button class="btn sm" data-act="chReload">Zkusit znovu</button></p>`:""}</section>`;
+  if(D.err)return `<section class="sec"><div class="inline" style="margin-bottom:12px">${back}</div><p class="note">${esc(D.err)}</p>${/neexistuje/.test(D.err)?"":`<button class="btn" data-act="chReload">Zkusit znovu</button>`}</section>`;
   const head=`<div class="sec-h"><h2>${esc(m.name||"Kronika")}</h2><span class="hint">Vypravěč: ${esc(chIsST(m)?"ty":m.stName||"—")}</span></div><div class="inline" style="margin-bottom:12px;gap:8px">${back}${chCanManage(m)?`<button class="btn" data-act="chReload">Načíst znovu</button>`:""}</div>${m.desc?`<p style="white-space:pre-wrap;margin:0 0 14px">${esc(m.desc)}</p>`:""}`;
   const soon="";
   if(UI.chTab==="npc")return `<section class="sec">${head}${chNav(m)}${chCanManage(m)?vNpcST(m):vNpcPl()}</section>`;
@@ -233,7 +234,7 @@ function vChronOne(){const D=CH.d||{},m=D.meta||CH.meta[CH.open]||{};
    ${soon}</section>`}
 
 Object.assign(A,{
-  chRefresh:()=>chLoadList(),chOpen:t=>chOpen(t.dataset.id),chBack:()=>{chUnlive();CH.open=null;CH.d=null;UI.confirm=null;render();if(!LIVE.list)chLoadList()},chReload:()=>chOpen(CH.open),
+  chRefresh:()=>chLoadList(),chOpen:t=>chOpen(t.dataset.id),chBack:()=>{chUnlive();CH.open=null;CH.d=null;UI.confirm=null;render();if(!LIVE.list)chLoadList()},chReload:()=>{CH.retried=false;chOpen(CH.open)},
   chReqFor:t=>{CH.reqFor=t.dataset.id||null;render()},chRequest:t=>{const v=document.getElementById("chReqSel")?.value;if(v)chRequest(t.dataset.id,v)},
   chCancelReq:t=>chCancelReq(t.dataset.id),chLeave:t=>chLeave(t.dataset.id),askCh:t=>{UI.confirm=t.dataset.k;render()},
   chApprove:t=>chApprove(t.dataset.id),chReject:t=>chReject(t.dataset.id),chKick:t=>chKick(t.dataset.id),chOpenChar:t=>chOpenChar(t.dataset.id),
