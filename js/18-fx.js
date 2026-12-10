@@ -51,10 +51,10 @@ function fxSmokeAt(r,n=7,dark=1){if(!r||r.width<4)return;const L=document.create
   for(let i=0;i<n;i++){const s=document.createElement("i"),sz=Math.max(r.width,r.height)*(.45+Math.random()*.5);
     s.style.cssText=`left:${r.left+Math.random()*r.width-sz/2}px;top:${r.top+Math.random()*r.height-sz/2}px;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*.08}s;opacity:${dark}`;L.appendChild(s)}
   setTimeout(()=>L.remove(),1300)}
-function fxAppearEl(el,delay=0){if(!el)return;const c=fxS().appear;el.classList.remove("smkin","scanin","goldin","sigilin","ghostin","arcanein");void el.offsetWidth;el.style.animationDelay=delay+"s";el.classList.add(c);
-  if(FX.skin==="gothic")setTimeout(()=>fxSmokeAt(el.getBoundingClientRect(),3,.85),delay*1000)}
+function fxAppearEl(el,delay=0,smoke=true){if(!el)return;const c=fxS().appear;el.classList.remove("smkin","scanin","goldin","sigilin","ghostin","arcanein");void el.offsetWidth;el.style.animationDelay=delay+"s";el.classList.add(c);
+  if(FX.skin==="gothic"&&smoke)setTimeout(()=>fxSmokeAt(el.getBoundingClientRect(),3,.85),delay*1000)}
 function fxAppearView(){if(!fxOn("appear"))return;const els=[...document.querySelectorAll("#view .pc,#view .card,#view .npccard,#view .hdcard,#view .chcard,#view .npcli,#view .bcard,#view .mapslot")].filter(e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight}).slice(0,14);
-  els.forEach((e,i)=>fxAppearEl(e,i*.03))}
+  els.slice(0,18).forEach((e,i)=>fxAppearEl(e,i*.03,i<5))}
 
 /* ---------- mazání: prach (gotika) / skartace (SchreckNet) ---------- */
 function fxClone(el){const r=el.getBoundingClientRect();const c=el.cloneNode(true);c.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:9500;pointer-events:none`;c.querySelectorAll("[id]").forEach(x=>x.removeAttribute("id"));return {c,r}}
