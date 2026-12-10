@@ -1364,3 +1364,10 @@ html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
 .admch select,.admadd select{width:auto;max-width:240px;flex:0 1 auto;padding:4px 8px}
 .archrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}.archrow:last-child{border-bottom:0}
 .archbox summary{list-style-position:inside}
+/* v94 – tipy na výhody */
+.tipsbox{border-left:3px solid var(--acc,var(--blood))}
+.tipgrp{margin-top:8px}.tipgrp>.label{display:block;margin:6px 0 2px}
+.tip{padding:8px 0;border-bottom:1px dashed var(--line)}.tip:last-child{border-bottom:0}
+.tip-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tip-why{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.tip-why .chip{font-size:.72rem}
+.tip-d{line-height:1.4}
