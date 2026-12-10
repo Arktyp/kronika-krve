@@ -4,7 +4,7 @@
 const ST={owner:false,loading:false,players:null,names:{},view:null,err:""};let lastRoster="";
 // ukázka, kterou hráč přepsal na svou postavu (jiné jméno nebo klan) – i ta se Vypravěči ukáže
 const draftUsed=d=>!!d&&(!!String(d.c?.name||"").trim()||(+d.step||0)>0);
-const charSum=c=>({id:c.id,name:c.name||"",clan:c.clan||"",concept:c.concept||"",pred:c.predator||"",xp:xpAvail(c),hum:c.trk?.hum??"",locked:!!c.xpMode,...(c.example?{ex:true}:{})});
+const charSum=c=>({id:c.id,name:c.name||"",clan:c.clan||"",concept:c.concept||"",pred:c.predator||"",xp:xpAvail(c),hum:c.trk?.hum??"",locked:!!c.xpMode,...(c.example?{ex:true}:{}),...(c.archived?{arch:true}:{})});
 const draftSum=d=>({name:d.c?.name||"",clan:d.c?.clan||"",step:(d.step||0)+1,of:WSTEPS.length});
 const isEditedSample=c=>!!c.example&&(lc(c.name||"")!=="viktor hrabal"||lc(c.clan||"")!=="brujah");
 async function updateRoster(){if(!cloud?.db||!cloud.id)return;const body={chars:S.order.map(i=>S.chars[i]).filter(c=>c&&(!c.example||isEditedSample(c))).map(charSum),
@@ -125,8 +125,8 @@ async function initCloud(){
     S.pulled=S.pulled||{};
     for(const k in remote){const r=remote[k];let obj;try{obj=JSON.parse(r.json)}catch(e){continue}
       const lt=S.stamps[k]||0;
-      if(k.startsWith("c_")){obj.chron=r.chron||null;obj.chronReq=r.chronReq||null;const lc0=S.chars[k.slice(2)];
-        if(lc0&&((lc0.chron||null)!==obj.chron||(lc0.chronReq||null)!==obj.chronReq)){lc0.chron=obj.chron;lc0.chronReq=obj.chronReq;changed=true}}
+      if(k.startsWith("c_")){obj.chron=r.chron||null;obj.chronReq=r.chronReq||null;obj.rb=r.rb||null;const lc0=S.chars[k.slice(2)];
+        if(lc0&&((lc0.chron||null)!==obj.chron||(lc0.chronReq||null)!==obj.chronReq||(lc0.rb||null)!==obj.rb)){lc0.chron=obj.chron;lc0.chronReq=obj.chronReq;lc0.rb=obj.rb;changed=true}}
       if((r.updated||0)>lt||(k.startsWith("c_")&&!S.chars[k.slice(2)]&&!S.synced[k])){
         if(k==="lib")S.lib=obj;else if(k==="tables")S.tables=obj;else if(k==="music"){S.music=obj;if(typeof musSynced==="function")setTimeout(musSynced)}else if(k==="npcs")S.npcs=Array.isArray(obj)?obj:[];else if(k==="draft"){try{S.draft=fixDraft(obj)}catch(e){}}else if(k.startsWith("c_")){S.chars[obj.id]=obj;if(!S.order.includes(obj.id))S.order.push(obj.id)}
         S.stamps[k]=r.updated||Date.now();S.synced[k]=true;changed=true;if(k.startsWith("c_"))S.pulled[k]=r.updated||0;

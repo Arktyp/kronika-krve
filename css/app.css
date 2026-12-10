@@ -1359,3 +1359,8 @@ html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
 .bloodfx svg{filter:none;will-change:transform}
 .hub.going .tile:not(.go){filter:none;opacity:.12}
 .veilscene .veil{filter:none}
+/* v93 – správa postav, přetvoření */
+.rbmodal .modal ul{color:var(--ink)}.rbmodal .modal ul b{color:var(--blood)}
+.admch select,.admadd select{width:auto;max-width:240px;flex:0 1 auto;padding:4px 8px}
+.archrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}.archrow:last-child{border-bottom:0}
+.archbox summary{list-style-position:inside}

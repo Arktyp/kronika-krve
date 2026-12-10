@@ -19,7 +19,7 @@ function fbAdapter(){const snapDoc=d=>({id:d.id,exists:d.exists,data:()=>d.exist
   const docApi=path=>{const r=fbDocRef(path);return {id:r.id,path,get:async()=>snapDoc(await r.get()),set:(d,o)=>o?r.set(d,o):r.set(d),update:d=>r.update(d),delete:()=>r.delete(),onSnapshot:(cb,err)=>r.onSnapshot(d=>cb(snapDoc(d)),e=>{if(err)err(e)})}};
   const qApi=(q,path)=>({where:(f,op,v)=>qApi(q.where(f,op,v),path),get:async()=>{const x=await q.get();return {docs:x.docs.map(snapDoc),size:x.size,empty:x.empty}},
     // živé sledování: cb dostane stejný tvar jako get(); vrací funkci pro ukončení sledování
-    onSnapshot:(cb,err)=>q.onSnapshot(x=>cb({docs:x.docs.map(snapDoc),size:x.size,empty:x.empty}),e=>{if(err)err(e)})});
+    onSnapshot:(cb,err)=>q.onSnapshot(x=>cb({docs:x.docs.map(snapDoc),size:x.size,empty:x.empty,metadata:{fromCache:!!(x.metadata&&x.metadata.fromCache)}}),e=>{if(err)err(e)})});
   const colApi=path=>{const r=WEB.fs.collection(path);return {path,doc:id=>docApi(path+"/"+id),...qApi(r,path)}};
   return {doc:docApi,collection:colApi}}
 // admin = hlavní admin (STORYTELLER_UIDS, musí sedět s pravidly Firestore) nebo účet v seznamu config/roles → admins

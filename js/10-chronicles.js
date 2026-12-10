@@ -11,7 +11,7 @@ const chSum=(u,c,who)=>({uid:u,cid:c.id,name:c.name||"",clan:c.clan||"",concept:
 function chChip(c){if(!c||c.example)return "";
   if(c.chron)return `<span class="chip chron" title="Postava je v kronice">⚜ ${esc(chName(c.chron))}</span>`;
   if(c.chronReq)return `<span class="chip warnchip" title="Čeká na schválení Vypravěčem">⏳ ${esc(chName(c.chronReq))}</span>`;return ""}
-const myFree=()=>S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example&&!c.chron&&!c.chronReq);
+const myFree=()=>S.order.map(i=>S.chars[i]).filter(c=>c&&!c.example&&!c.chron&&!c.chronReq&&!c.archived);
 
 async function chAfterLogin(){if(typeof TVMODE!=="undefined"&&TVMODE){tvStart();return}if(typeof mapCfgLoad==="function")mapCfgLoad();await chLoadList();liveStart()}
 
@@ -35,12 +35,17 @@ function liveStart(){if(!cloud?.db||!cloud.db.collection("chronicles").onSnapsho
     if(liveTab("chron","st","chars"))liveRender()},()=>{});
   // vlastní postavy: schválení, vyřazení a úpravy od Vypravěče se projeví hned
   LIVE.own=cloud.col.onSnapshot(q=>{let ch=false,msg="";S.pulled=S.pulled||{};
-    q.docs.forEach(d=>{if(!d.exists||!d.id.startsWith("c_"))return;const r=d.data(),k=d.id,cid=k.slice(2),c=S.chars[cid];if(!c)return;
+    const seen=new Set();
+    q.docs.forEach(d=>{if(!d.exists||!d.id.startsWith("c_"))return;const r=d.data(),k=d.id,cid=k.slice(2),c=S.chars[cid];seen.add(k);
+      if(!c){if(dirty.has(k)||S.stamps[k])return;let o;try{o=fixChar(JSON.parse(r.json))}catch(e){return}if(o.id!==cid)return;o.chron=r.chron||null;o.chronReq=r.chronReq||null;o.rb=r.rb||null;
+        S.chars[cid]=o;if(!S.order.includes(cid))S.order.push(cid);S.stamps[k]=+r.updated||Date.now();S.pulled[k]=+r.updated||0;S.synced[k]=true;ch=true;msg=msg||`Do tvého účtu přibyla postava ${o.name||""}`;return}
+      if((c.rb||null)!==(r.rb||null)){const was=c.rb||null;c.rb=r.rb||null;ch=true;if(c.rb==="ok")msg=`Vypravěč povolil přetvoření postavy ${c.name||""}`;else if(was==="req"&&!c.rb)msg=`Vypravěč žádost o přetvoření postavy ${c.name||""} zamítl`}
       const nc=r.chron||null,nr=r.chronReq||null;
       if((c.chron||null)!==nc||(c.chronReq||null)!==nr){if(!c.chron&&nc)msg=`${c.name||"Postava"} byla přijata do kroniky ${chName(nc)}`;else if(c.chron&&!nc)msg=`${c.name||"Postava"} už není v kronice`;c.chron=nc;c.chronReq=nr;ch=true}
       const up=+r.updated||0;
       if(up>(S.pulled[k]||0)&&up>(S.stamps[k]||0)&&!dirty.has(k)&&!(PEEK&&PEEK.c.id===cid)){let o;try{o=JSON.parse(r.json)}catch(e){return}
-        o.chron=nc;o.chronReq=nr;S.chars[cid]=o;S.stamps[k]=up;S.pulled[k]=up;S.synced[k]=true;ch=true;msg=msg||`Vypravěč upravil postavu ${o.name||""}`}});
+        o.chron=nc;o.chronReq=nr;S.chars[cid]=o;S.stamps[k]=up;S.pulled[k]=up;S.synced[k]=true;ch=true;o.rb=r.rb||null;msg=msg||`Vypravěč upravil postavu ${o.name||""}`}});
+    if(!q.metadata||!q.metadata.fromCache)for(const cid of [...S.order]){const k="c_"+cid;if(S.synced[k]&&!dirty.has(k)&&!seen.has(k)&&!(PEEK&&PEEK.c.id===cid)){const nm=S.chars[cid]?.name||"";delete S.chars[cid];S.order=S.order.filter(x=>x!==cid);delete S.synced[k];delete S.pulled[k];delete S.stamps[k];if(S.cur===cid)S.cur=S.order[0]||null;ch=true;msg=msg||`Postava ${nm} byla z tvého účtu odebrána`}}
     if(ch){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}if(msg)toast(msg);if(!PEEK)liveRender()}},()=>{})}
 function liveStop(){[LIVE.list,LIVE.own].forEach(f=>{try{f&&f()}catch(e){}});LIVE.list=LIVE.own=null;LIVE.uid=null;chUnlive()}
 // otevřená kronika (Vypravěč/admin): přihlášky, postavy a hráči
