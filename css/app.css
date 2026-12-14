@@ -1383,3 +1383,10 @@ html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
 .laycard .laygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .laylist li .grow{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .laylist li .btn.sm{padding:2px 7px}
+/* v96 – přetahování bloků ve Hře */
+.pgrip{background:none;border:0;color:var(--muted,#999);cursor:grab;font-size:1.05rem;line-height:1;padding:2px 4px;margin-right:4px;touch-action:none;opacity:.55;user-select:none}
+.pgrip:hover,.pgrip:focus-visible{opacity:1;color:var(--blood)}
+.pmov.pfree{position:relative}.pmov.pfree>.pgrip{position:absolute;top:4px;right:4px;z-index:2;margin:0}
+.pmov.pdrag{opacity:.92;box-shadow:0 12px 40px rgba(0,0,0,.6);outline:1px solid var(--blood);background:var(--bg,#0b0b0b)}
+.pph{border:2px dashed var(--blood);border-radius:8px;margin:8px 0;opacity:.6}
+body:has(.pmov.pdrag){cursor:grabbing;user-select:none}
