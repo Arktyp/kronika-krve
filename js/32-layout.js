@@ -1,0 +1,79 @@
+/* ===================== RITUÁLY ZDARMA ZA TEČKY + VLASTNÍ ROZLOŽENÍ ===================== */
+
+/* ---------- rituály / ceremonie / formule zdarma: 1 za každou tečku disciplíny ---------- */
+const ritPaid=(c,d,n)=>(c.xp||[]).some(x=>x.key==="rit:"+d.id+":"+n&&(+x.amt||0)<0);
+function ritFree(c,d){const L=d&&libFind("disciplines",d.name);if(!L||!(L.rituals||[]).length)return 0;
+  const freeKnown=(d.rituals||[]).filter(n=>!ritPaid(c,d,n)).length;return Math.max(0,(+d.v||0)-freeKnown)}
+const ritWord=(L,n)=>isFormula(L)?plural(n,"formuli","formule","formulí"):L.ritKind==="Ceremony"?plural(n,"ceremonii","ceremonie","ceremonií"):plural(n,"rituál","rituály","rituálů");
+{const _s=ritSection;ritSection=function(c,d,i,L){let h=_s.apply(this,arguments);const f=c.xpMode?ritFree(c,d):0;if(!f)return h;
+  h=h.replace(/<span class="mono small">\d+ XP<\/span>/g,'<span class="mono small">zdarma</span>').replace(" (level × 3 XP)"," (zdarma)");
+  const note=`<p class="note small ritfree" style="margin:8px 0 0">🎁 Za tečky v ${esc(d.name)} máš ${f} ${ritWord(L,f)} zdarma (do úrovně ${+d.v||0}). Vyber v nabídce – za XP se nic neodečte.</p>`;
+  const i0=h.indexOf("</div>",h.indexOf('data-act="ritOpen"'));return i0<0?h+note:h.slice(0,i0+6)+note+h.slice(i0+6)}}
+{const _l=A.ritLearn;A.ritLearn=t=>{const c=cur(),d=c&&c.disc[+t.dataset.i];if(!d||!c.xpMode||!ritFree(c,d))return _l(t);
+  const L=libFind("disciplines",d.name),r=L&&L.rituals.find(x=>x.name===t.dataset.n);if(!r)return;
+  if(ritBlock(r,d.v,d.known)){toast(ritBlock(r,d.v,d.known));return}
+  d.rituals=d.rituals||[];if(!d.rituals.includes(r.name))d.rituals.push(r.name);
+  c.xp.push({id:uid(),date:today(),amt:0,note:`${r.name} (level ${r.level}) – zdarma za tečku v ${d.name}`,key:"note",lvl:0});
+  if(!ritFree(c,d))UI.ritOpen=null;touchChar();render();toast(`${r.name} – naučeno zdarma`)}}
+{const _b=A.buyOk;A.buyOk=function(){const b=UI.buy,c=cur();const r=_b.apply(this,arguments);
+  try{if(b&&b.kind==="up"&&c&&/^disc:/.test(b.key||"")){const d=c.disc.find(x=>"disc:"+x.id===b.key);if(d&&ritFree(c,d)){const L=libFind("disciplines",d.name);UI.ritOpen=d.id;render();
+    toast(`Nová tečka v ${d.name}: vyber si ${ritWord(L,1)} zdarma`);setTimeout(()=>{const e=document.querySelector(".ritfree");if(e)e.scrollIntoView({block:"center",behavior:"smooth"})},60)}}}catch(e){}return r}}
+
+/* ---------- vlastní rozložení: pořadí záložek, skryté záložky, pořadí v kronice a na listu ---------- */
+const LAYK=LKEY+"-layout";
+let LAY={tabs:[],hide:[],ch:[],sheet:[]};
+try{const o=JSON.parse(localStorage.getItem(LAYK)||"null");if(o)LAY={...LAY,...o}}catch(e){}
+const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["set","Nastavení"],["st","Administrace"]];
+const LAY_FIXED=["home","set"];
+const LAY_CH=[["over","Přehled"],["npc","NPC"],["board","Board postav"],["maps","Mapy"],["hd","Handouty"],["net","Síť vztahů"],["gen","🎲 Inspirace"],["music","🎵 Hudba"]];
+const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"]];
+const layOrd=(keys,pref)=>{const P=(pref||[]).filter((k,i,a)=>keys.includes(k)&&a.indexOf(k)===i);let q=0;return keys.map(k=>P.includes(k)?P[q++]:k)};
+const laySort=(arr,key,pref)=>{if(!(pref||[]).length)return arr;const ord=layOrd(arr.map(key),pref);return arr.slice().sort((a,b)=>ord.indexOf(key(a))-ord.indexOf(key(b)))};
+let layTimer=null;
+function laySave(){try{localStorage.setItem(LAYK,JSON.stringify(LAY))}catch(e){}
+  clearTimeout(layTimer);layTimer=setTimeout(()=>{try{if(typeof WEB!=="undefined"&&WEB.fs&&WEB.user)WEB.fs.doc("users/"+WEB.user.uid).set({layout:LAY},{merge:true}).catch(()=>{})}catch(e){}},600)}
+async function layLoad(){try{if(!(typeof WEB!=="undefined"&&WEB.fs&&WEB.user))return;const d=await WEB.fs.doc("users/"+WEB.user.uid).get();const o=d.exists&&d.data().layout;
+  if(o&&typeof o==="object"){LAY={tabs:o.tabs||[],hide:o.hide||[],ch:o.ch||[],sheet:o.sheet||[]};try{localStorage.setItem(LAYK,JSON.stringify(LAY))}catch(e){}}}catch(e){}}
+{const _ic=initCloud;initCloud=async function(){const r=await _ic.apply(this,arguments);try{await layLoad();render()}catch(e){}return r}}
+// horní záložky
+{const _t=tabsList;tabsList=function(){const t=_t.apply(this,arguments);if(PEEK)return t;
+  return laySort(t.filter(([k])=>!LAY.hide.includes(k)||k===UI.tab||LAY_FIXED.includes(k)),x=>x[0],LAY.tabs)}}
+// list postavy: sekce v pořadí hráče
+function laySheetKey(piece){if(piece.includes("<h2>Vlastní sekce</h2>"))return "Custom";for(const [en] of LAY_SHEET)if(piece.includes(`<span class="en">${esc(en)}</span>`))return en;return null}
+{const _v=vSheet;vSheet=function(){const h=_v.apply(this,arguments);if(!LAY.sheet.length)return h;
+  const mark='<section class="sec">',st=[];let i=h.indexOf(mark);while(i>=0){st.push(i);i=h.indexOf(mark,i+1)}if(st.length<2)return h;
+  const endLast=h.lastIndexOf("</section>")+10;if(endLast<st[st.length-1])return h;
+  const pieces=st.map((s,j)=>h.slice(s,j<st.length-1?st[j+1]:endLast)),keys=pieces.map(laySheetKey);if(keys.some(k=>!k))return h;
+  const ord=layOrd(keys,LAY.sheet),sorted=pieces.map((p,j)=>[p,keys[j]]).sort((a,b)=>ord.indexOf(a[1])-ord.indexOf(b[1])).map(x=>x[0]);
+  return h.slice(0,st[0])+sorted.join("")+h.slice(endLast)}}
+// kronika: pořadí podzáložek (přerovná tlačítka po vykreslení)
+function layChNav(){if(!LAY.ch.length)return;document.querySelectorAll(".chnav").forEach(n=>{const bs=[...n.querySelectorAll(':scope > button[data-act="chTab"]')];if(bs.length<2)return;
+  const ord=layOrd(bs.map(b=>b.dataset.v),LAY.ch);const tail=bs[bs.length-1].nextSibling;bs.slice().sort((a,b)=>ord.indexOf(a.dataset.v)-ord.indexOf(b.dataset.v)).forEach(b=>n.insertBefore(b,tail))})}
+{const _r=render;render=function(){_r.apply(this,arguments);try{layChNav()}catch(e){}}}
+
+// nastavení
+function layList(kind,items){const pref=kind==="tabs"?LAY.tabs:kind==="ch"?LAY.ch:LAY.sheet,ord=layOrd(items.map(x=>x[0]),pref),lab=Object.fromEntries(items);
+  return `<ol class="laylist" data-kind="${kind}">${ord.map((k,i)=>`<li draggable="true" data-k="${esc(k)}"${kind==="tabs"&&LAY.hide.includes(k)?' class="off"':""}><span class="grip" aria-hidden="true">⠿</span><span class="grow">${esc(lab[k])}</span>
+    ${kind==="tabs"?(LAY_FIXED.includes(k)?'<span class="small muted">vždy</span>':`<label class="small layvis"><input type="checkbox" data-layhide="${esc(k)}"${LAY.hide.includes(k)?"":" checked"}> zobrazit</label>`):""}
+    <button class="btn sm ghost" data-act="layMv" data-kind="${kind}" data-k="${esc(k)}" data-d="-1" ${i===0?"disabled":""} aria-label="Výš">↑</button><button class="btn sm ghost" data-act="layMv" data-kind="${kind}" data-k="${esc(k)}" data-d="1" ${i===ord.length-1?"disabled":""} aria-label="Níž">↓</button></li>`).join("")}</ol>`}
+function layCard(){const ch=LAY_CH.filter(([k])=>!["gen","music"].includes(k)||ST.owner||(CH.list||[]).some(m=>typeof chCanManage==="function"&&chCanManage(m)));
+  return `<div class="card laycard" id="layCard"><div class="card-h"><span class="label">Rozložení aplikace</span><button class="btn sm ghost" data-act="layReset" style="margin-left:auto">Výchozí rozložení</button></div>
+   <p class="small muted" style="margin:4px 0 10px">Přeskládej si, co chceš mít po ruce. Přetáhni řádek myší, nebo použij šipky. Ukládá se k tvému účtu, takže to platí na všech zařízeních.</p>
+   <div class="laygrid"><details open><summary><b>Horní záložky</b></summary><p class="small muted" style="margin:4px 0">Záložky, které nepoužíváš, můžeš schovat. Menu a Nastavení zůstanou vždy.</p>${layList("tabs",LAY_TABS)}</details>
+   <details open><summary><b>Záložky v kronice</b></summary>${layList("ch",ch)}</details>
+   <details open><summary><b>Sekce na listu postavy</b></summary>${layList("sheet",LAY_SHEET)}</details></div></div>`}
+{const _vs=vSet;vSet=function(){const h=_vs.apply(this,arguments),card=layCard();const i=h.indexOf('<div class="card"><div class="card-h"><span class="label">Účet</span>');return i>=0?h.slice(0,i)+card+h.slice(i):h+card}}
+function layItems(kind){return kind==="tabs"?LAY_TABS:kind==="ch"?LAY_CH:LAY_SHEET}
+function laySet(kind,ord){LAY[kind]=ord;laySave();const op=[...document.querySelectorAll(".laycard details")].map(d=>d.open);render();const ds=document.querySelectorAll(".laycard details");op.forEach((o,i)=>{if(ds[i])ds[i].open=o})}
+Object.assign(A,{
+  layMv:t=>{const kind=t.dataset.kind,ord=layOrd(layItems(kind).map(x=>x[0]),LAY[kind]),i=ord.indexOf(t.dataset.k),j=i+(+t.dataset.d);if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];laySet(kind,ord)},
+  layReset:()=>{LAY={tabs:[],hide:[],ch:[],sheet:[]};laySave();render();toast("Rozložení vráceno na výchozí")}});
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.layhide;if(!k)return;const s=new Set(LAY.hide);if(e.target.checked)s.delete(k);else s.add(k);LAY.hide=[...s];laySave();
+  const li=e.target.closest("li");if(li)li.classList.toggle("off",!e.target.checked);document.getElementById("tabs").innerHTML=tabsList().map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-current="${UI.tab===k}"${k==="wiz"?' class="wizt"':""}>${l}</button>`).join("");if(typeof tabsMobile==="function")tabsMobile()});
+// tažení myší (desktop)
+{let drag=null;
+  document.addEventListener("dragstart",e=>{const li=e.target.closest&&e.target.closest(".laylist li");if(!li)return;drag=li;li.classList.add("drag");try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",li.dataset.k)}catch(x){}});
+  document.addEventListener("dragover",e=>{if(!drag)return;const li=e.target.closest&&e.target.closest(".laylist li");if(!li||li===drag||li.parentNode!==drag.parentNode)return;e.preventDefault();
+    const r=li.getBoundingClientRect();li.parentNode.insertBefore(drag,e.clientY<r.top+r.height/2?li:li.nextSibling)});
+  document.addEventListener("drop",e=>{if(drag)e.preventDefault()});
+  document.addEventListener("dragend",()=>{if(!drag)return;const ol=drag.parentNode;drag.classList.remove("drag");drag=null;if(!ol||!ol.dataset.kind)return;laySet(ol.dataset.kind,[...ol.children].map(x=>x.dataset.k))})}

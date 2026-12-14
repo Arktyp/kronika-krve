@@ -1371,3 +1371,15 @@ html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
 .tip-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .tip-why{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}.tip-why .chip{font-size:.72rem}
 .tip-d{line-height:1.4}
+/* v95 – rozložení */
+.laylist{list-style:none;margin:6px 0 12px;padding:0}
+.laylist li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin:4px 0;background:var(--card2,transparent);cursor:grab}
+.laylist li.off .grow{opacity:.45;text-decoration:line-through}
+.laylist li.drag{opacity:.5;outline:1px dashed var(--blood)}
+.laylist .grip{opacity:.5;font-size:1.1rem;user-select:none}
+.laylist .layvis{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.laycard details{margin-top:6px}.laycard summary{cursor:pointer;padding:4px 0}
+.laycard{grid-column:1/-1}
+.laycard .laygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.laylist li .grow{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.laylist li .btn.sm{padding:2px 7px}
