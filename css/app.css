@@ -1390,3 +1390,15 @@ html.lite .nlab,html.lite .nrel{paint-order:normal;stroke:none}
 .pmov.pdrag{opacity:.92;box-shadow:0 12px 40px rgba(0,0,0,.6);outline:1px solid var(--blood);background:var(--bg,#0b0b0b)}
 .pph{border:2px dashed var(--blood);border-radius:8px;margin:8px 0;opacity:.6}
 body:has(.pmov.pdrag){cursor:grabbing;user-select:none}
+/* v98 – obrázek postavy */
+.portov{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px;animation:none}
+.portbox{background:var(--bg,#0d0b0b);border:1px solid var(--blood);border-radius:10px;padding:18px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.portvp{position:relative;overflow:hidden;margin:0 auto 10px;border-radius:6px;background:#1a1414;cursor:grab;touch-action:none;user-select:none}
+.portvp.drag{cursor:grabbing}
+.portvp img{position:absolute;max-width:none;pointer-events:none;user-select:none}
+.portmask{position:absolute;inset:0;pointer-events:none;border-radius:50%;box-shadow:0 0 0 400px rgba(0,0,0,.55);outline:2px solid var(--blood);outline-offset:-2px}
+.portzoom{display:flex;align-items:center;gap:8px;justify-content:center}.portzoom input{flex:1;max-width:200px;accent-color:var(--blood)}
+.portlb{cursor:zoom-out}.portfig{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:96vw;cursor:default}
+.portfig img{max-width:92vw;max-height:78vh;object-fit:contain;border:1px solid var(--blood);border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.7);background:#1a1414}
+.portfig figcaption{color:#f3e9e4;font-size:1.05rem}
+.avatar:not(.empty){cursor:zoom-in}
