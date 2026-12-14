@@ -117,7 +117,7 @@ function rbCard(c){if(!c||PEEK)return "";const inCh=!!c.chron,rb=c.rb||null,sp=x
 {const _w=vWiz;vWiz=function(){const h=_w.apply(this,arguments),rb=S.draft&&S.draft.wz&&S.draft.wz.rebuild;if(!rb)return h;
   return `<div class="note rbbanner" style="margin-bottom:14px;border-left:4px solid var(--blood)"><div class="inline" style="gap:8px;flex-wrap:wrap"><span class="grow">Přetváříš postavu <b>${esc(rb.name||"Bez jména")}</b>${rb.peek?` hráče <b>${esc(rb.peek.who||stPName(rb.peek.uid))}</b>`:""}. Po dokončení průvodce nahradí původní postavu a vrátí se ${rb.spent||0} utracených XP.</span><button class="btn sm" data-act="rbCancel">Zrušit přetvoření</button></div></div>`+h}}
 {const _p=peekBar;peekBar=function(){const h=_p.apply(this,arguments),P=PEEK;if(!P||P.ro||!(typeof WEB!=="undefined"&&WEB.on))return h;
-  const add=`<div class="inline small rbpeek" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="muted">Přetvoření:</span><button class="btn sm" data-act="rbAsk" data-m="peek">Přetvořit postavu sám…</button><button class="btn sm ghost" data-act="rbAllow">Povolit hráči přetvoření</button></div>`;
+  const add=`<div class="inline small rbpeek" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="muted">Přetvoření:</span><button class="btn sm pri" data-act="rbAsk" data-m="peek">🛠 Přetvořit v průvodci…</button><button class="btn sm ghost" data-act="rbAllow">Povolit hráči přetvoření</button></div>`;
   const i=h.lastIndexOf("</div>");return h.slice(0,i)+add+h.slice(i)}}
 {const _r=render;render=function(){_r.apply(this,arguments);if(RB.ask){const v=document.getElementById("view");if(v)v.insertAdjacentHTML("beforeend",rbModal())}}}
 {const _cw=chWhoCell;chWhoCell=function(s){const h=_cw(s);if(s.rb==="req")return h+`<br><span class="chip warnchip">žádá o přetvoření</span> <button class="btn sm pri" data-act="rbYes" data-id="${esc(s.id)}">Schválit</button><button class="btn sm ghost" data-act="rbNo" data-id="${esc(s.id)}">Zamítnout</button>`;
@@ -188,3 +188,14 @@ Object.assign(A,{
   admArch:t=>admArch(t.dataset.u,t.dataset.c,!!t.dataset.on),
   admDelChar:async t=>{const u=t.dataset.u;try{await admDelChar(u,t.dataset.c)}catch(e){toast("Smazání se nepovedlo")}await admAfter(u)},
   admCopy:t=>admCopy(t.dataset.u,t.dataset.c,!!t.dataset.mv),admAdd:t=>admAdd(t.dataset.u)});
+
+// Administrace → náhled postavy hráče: tlačítko rovnou na přetvoření
+{const _v=vST;vST=function(){const h=_v.apply(this,arguments),V=ST.view;if(!V||!V.c||V.draft||V.loading||!(typeof WEB!=="undefined"&&WEB.on))return h;
+  const mark='<button class="btn" data-act="stJson">';const i=h.indexOf(mark);if(i<0)return h;
+  return h.slice(0,i)+'<button class="btn" data-act="stRebuild" title="Otevře postavu v průvodci, předvyplněnou. Utracené XP se vrátí.">🛠 Přetvořit v průvodci…</button>'+h.slice(i)}}
+A.stRebuild=async()=>{const V=ST.view;if(!V||!V.c||V.draft)return;await peekOpen(V.uid,V.cid,V.c,V.updated);if(PEEK){RB.ask={mode:"peek"};render()}};
+// Kronika → tabulka postav: přetvoření jedním klikem
+A.chRebuild=async t=>{await chOpenChar(t.dataset.id);if(PEEK){RB.ask={mode:"peek"};render()}};
+{const _r=render;render=function(){_r.apply(this,arguments);if(UI.tab!=="chron"||!(typeof WEB!=="undefined"&&WEB.on))return;
+  document.querySelectorAll('#view td [data-act="chOpenChar"]').forEach(b=>{if(b.nextElementSibling&&b.nextElementSibling.dataset.act==="chRebuild")return;
+    b.insertAdjacentHTML("afterend",` <button class="btn sm ghost" data-act="chRebuild" data-id="${esc(b.dataset.id)}" title="Otevře postavu v průvodci, předvyplněnou. Utracené XP se vrátí.">🛠 Přetvořit…</button>`)})}}
