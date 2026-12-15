@@ -75,12 +75,12 @@ function musMedia(t){if(!("mediaSession" in navigator))return;try{navigator.medi
   [["play",()=>!MUS.playing&&musToggle()],["pause",()=>MUS.playing&&musToggle()],["nexttrack",()=>musStep(1)],["previoustrack",()=>musStep(-1)],["stop",musStop]].forEach(([a,f])=>navigator.mediaSession.setActionHandler(a,f))}catch(e){}}
 
 /* ---------- plovoucí lišta ---------- */
-const MODES=[["one","🔂","Smyčka skladby"],["list","🔁","Smyčka seznamu"],["next","⏭","Přehrát seznam jednou"],["off","⏹","Jen jednou"]];
+const MODES=[["one","🔂 skladba","Opakovat pořád tuto skladbu"],["list","🔁 seznam","Opakovat celý seznam dokola"],["next","↪ seznam 1×","Přehrát seznam jednou a skončit"],["off","1× skladba","Přehrát jen tuto skladbu jednou"]];
 function musBar(){if(typeof TVMODE!=="undefined"&&TVMODE)return;let b=document.getElementById("musBar");
   if(!b){b=document.createElement("div");b.id="musBar";b.setAttribute("role","region");b.setAttribute("aria-label","Přehrávač hudby");document.body.appendChild(b);
     b.innerHTML=`<div id="musYt" class="musyt"></div><div class="musinfo"><div class="musname" id="musName"></div><div class="musprog"><span id="musT0">0:00</span><input type="range" id="musSeek" min="0" max="1000" value="0" aria-label="Pozice"><span id="musT1">–:––</span></div></div>
      <div class="musctl"><button class="mb" data-act="musPrev" title="Předchozí">⏮</button><button class="mb big" data-act="musToggle" id="musPP" title="Přehrát / pauza">▶</button><button class="mb" data-act="musNext" title="Další">⏭</button><button class="mb" data-act="musStop" title="Zastavit">⏹</button>
-     <button class="mb" data-act="musMode" id="musMode"></button><button class="mb" data-act="musShuf" id="musShuf" title="Náhodně">🔀</button>
+     <button class="mb mbmode" data-act="musMode" id="musMode"></button><button class="mb" data-act="musShuf" id="musShuf" title="Náhodně">🔀</button>
      <input type="range" id="musVolR" min="0" max="100" aria-label="Hlasitost" title="Hlasitost"><button class="mb" data-act="musOpen" title="Seznam skladeb">☰</button><button class="mb" data-act="musMin" title="Zmenšit">–</button></div>`;
     b.querySelector("#musSeek").addEventListener("input",e=>{MUS.seeking=true;const [,d]=musPos();document.getElementById("musT0").textContent=musTime(d*e.target.value/1000)});
     b.querySelector("#musSeek").addEventListener("change",e=>{MUS.seeking=false;musSeek(e.target.value/1000)});
@@ -90,7 +90,7 @@ function musBar(){if(typeof TVMODE!=="undefined"&&TVMODE)return;let b=document.g
   b.classList.toggle("min",!!MUS.min);b.classList.toggle("err",!!MUS.err);b.classList.toggle("on",MUS.playing);
   document.getElementById("musName").innerHTML=`${MUS.playing?'<span class="eq"><i></i><i></i><i></i></span>':""}${esc(t.name)}${t.grp?` <span class="muted">· ${esc(t.grp)}</span>`:""}${MUS.err?`<span class="muserr">${esc(MUS.err)}</span>`:""}`;
   document.getElementById("musPP").textContent=MUS.playing?"⏸":"▶";
-  const md=MODES.find(x=>x[0]===m.mode)||MODES[0];const mb=document.getElementById("musMode");mb.textContent=md[1];mb.title=md[2]+" (klikni pro změnu)";
+  const md=MODES.find(x=>x[0]===m.mode)||MODES[0];const mb=document.getElementById("musMode");mb.textContent=md[1];mb.title="Opakování: "+md[2]+" – klikni pro změnu";mb.setAttribute("aria-label","Opakování: "+md[2]);mb.dataset.m=md[0];
   const sh=document.getElementById("musShuf");sh.setAttribute("aria-pressed",String(!!m.shuffle));
   const vr=document.getElementById("musVolR");if(document.activeElement!==vr)vr.value=musVol();
   document.getElementById("musYt").hidden=MUS.kind!=="yt";musTick()}

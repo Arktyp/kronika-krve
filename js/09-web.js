@@ -16,7 +16,7 @@ const STORYTELLER_UIDS=["p5qnhlYFwoackavMYWD6owFkIYh2"];
 const WEB={on:!!FIREBASE_CONFIG.apiKey,auth:null,fs:null,user:null};
 function fbDocRef(path){return WEB.fs.doc(path)}
 function fbAdapter(){const snapDoc=d=>({id:d.id,exists:d.exists,data:()=>d.exists?d.data():undefined});
-  const docApi=path=>{const r=fbDocRef(path);return {id:r.id,path,get:async()=>snapDoc(await r.get()),set:(d,o)=>o?r.set(d,o):r.set(d),update:d=>r.update(d),delete:()=>r.delete(),onSnapshot:(cb,err)=>r.onSnapshot(d=>cb(snapDoc(d)),e=>{if(err)err(e)})}};
+  const docApi=path=>{const r=fbDocRef(path);return {id:r.id,path,get:async()=>snapDoc(await r.get()),set:(d,o)=>o?r.set(d,o):r.set(d),update:d=>r.update(d),delete:()=>{const m=path.match(/^chronicles\/([^/]+)\/chars\/(c_[^/]+)$/);if(m)fbDocRef(`chronicles/${m[1]}/profiles/${m[2]}`).delete().catch(()=>{});return r.delete()},onSnapshot:(cb,err)=>r.onSnapshot(d=>cb(snapDoc(d)),e=>{if(err)err(e)})}};
   const qApi=(q,path)=>({where:(f,op,v)=>qApi(q.where(f,op,v),path),get:async()=>{const x=await q.get();return {docs:x.docs.map(snapDoc),size:x.size,empty:x.empty}},
     // živé sledování: cb dostane stejný tvar jako get(); vrací funkci pro ukončení sledování
     onSnapshot:(cb,err)=>q.onSnapshot(x=>cb({docs:x.docs.map(snapDoc),size:x.size,empty:x.empty,metadata:{fromCache:!!(x.metadata&&x.metadata.fromCache)}}),e=>{if(err)err(e)})});

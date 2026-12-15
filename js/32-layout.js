@@ -25,8 +25,8 @@ let LAY={tabs:[],hide:[],ch:[],sheet:[],play:null};
 try{const o=JSON.parse(localStorage.getItem(LAYK)||"null");if(o)LAY={...LAY,...o}}catch(e){}
 const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["set","Nastavení"],["st","Administrace"]];
 const LAY_FIXED=["home","set"];
-const LAY_CH=[["over","Přehled"],["npc","NPC"],["board","Board postav"],["maps","Mapy"],["hd","Handouty"],["net","Síť vztahů"],["gen","🎲 Inspirace"],["music","🎵 Hudba"]];
-const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"]];
+const LAY_CH=[["over","Přehled"],["pc","Koterie"],["npc","NPC"],["board","Board postav"],["maps","Mapy"],["hd","Handouty"],["net","Síť vztahů"],["gen","🎲 Inspirace"],["music","🎵 Hudba"],["album","🖼 Album"]];
+const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"],["Public profile","Veřejný profil a album"]];
 const layOrd=(keys,pref)=>{const P=(pref||[]).filter((k,i,a)=>keys.includes(k)&&a.indexOf(k)===i);let q=0;return keys.map(k=>P.includes(k)?P[q++]:k)};
 const laySort=(arr,key,pref)=>{if(!(pref||[]).length)return arr;const ord=layOrd(arr.map(key),pref);return arr.slice().sort((a,b)=>ord.indexOf(key(a))-ord.indexOf(key(b)))};
 let layTimer=null;
@@ -40,7 +40,7 @@ async function layLoad(){try{if(!(typeof WEB!=="undefined"&&WEB.fs&&WEB.user))re
   return laySort(t.filter(([k])=>!LAY.hide.includes(k)||k===UI.tab||LAY_FIXED.includes(k)),x=>x[0],LAY.tabs)}}
 // list postavy: sekce v pořadí hráče
 function laySheetKey(piece){if(piece.includes("<h2>Vlastní sekce</h2>"))return "Custom";for(const [en] of LAY_SHEET)if(piece.includes(`<span class="en">${esc(en)}</span>`))return en;return null}
-{const _v=vSheet;vSheet=function(){const h=_v.apply(this,arguments);if(!LAY.sheet.length)return h;
+{const _v=vSheet;vSheet=function(){let h=_v.apply(this,arguments);if(typeof sheetExtra==="function")h=sheetExtra(h);if(!LAY.sheet.length)return h;
   const mark='<section class="sec">',st=[];let i=h.indexOf(mark);while(i>=0){st.push(i);i=h.indexOf(mark,i+1)}if(st.length<2)return h;
   const endLast=h.lastIndexOf("</section>")+10;if(endLast<st[st.length-1])return h;
   const pieces=st.map((s,j)=>h.slice(s,j<st.length-1?st[j+1]:endLast)),keys=pieces.map(laySheetKey);if(keys.some(k=>!k))return h;
@@ -56,7 +56,7 @@ function layList(kind,items){const pref=kind==="tabs"?LAY.tabs:kind==="ch"?LAY.c
   return `<ol class="laylist" data-kind="${kind}">${ord.map((k,i)=>`<li draggable="true" data-k="${esc(k)}"${kind==="tabs"&&LAY.hide.includes(k)?' class="off"':""}><span class="grip" aria-hidden="true">⠿</span><span class="grow">${esc(lab[k])}</span>
     ${kind==="tabs"?(LAY_FIXED.includes(k)?'<span class="small muted">vždy</span>':`<label class="small layvis"><input type="checkbox" data-layhide="${esc(k)}"${LAY.hide.includes(k)?"":" checked"}> zobrazit</label>`):""}
     <button class="btn sm ghost" data-act="layMv" data-kind="${kind}" data-k="${esc(k)}" data-d="-1" ${i===0?"disabled":""} aria-label="Výš">↑</button><button class="btn sm ghost" data-act="layMv" data-kind="${kind}" data-k="${esc(k)}" data-d="1" ${i===ord.length-1?"disabled":""} aria-label="Níž">↓</button></li>`).join("")}</ol>`}
-function layCard(){const ch=LAY_CH.filter(([k])=>!["gen","music"].includes(k)||ST.owner||(CH.list||[]).some(m=>typeof chCanManage==="function"&&chCanManage(m)));
+function layCard(){const ch=LAY_CH.filter(([k])=>!["gen","music","album"].includes(k)||ST.owner||(CH.list||[]).some(m=>typeof chCanManage==="function"&&chCanManage(m)));
   return `<div class="card laycard" id="layCard"><div class="card-h"><span class="label">Rozložení aplikace</span><button class="btn sm ghost" data-act="layReset" style="margin-left:auto">Výchozí rozložení</button></div>
    <p class="small muted" style="margin:4px 0 10px">Přeskládej si, co chceš mít po ruce. Přetáhni řádek myší, nebo použij šipky. Ukládá se k tvému účtu, takže to platí na všech zařízeních.</p>
    <div class="laygrid"><details open><summary><b>Horní záložky</b></summary><p class="small muted" style="margin:4px 0">Záložky, které nepoužíváš, můžeš schovat. Menu a Nastavení zůstanou vždy.</p>${layList("tabs",LAY_TABS)}</details>
