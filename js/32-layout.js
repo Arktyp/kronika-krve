@@ -23,17 +23,17 @@ const ritWord=(L,n)=>isFormula(L)?plural(n,"formuli","formule","formulí"):L.rit
 const LAYK=LKEY+"-layout";
 let LAY={tabs:[],hide:[],ch:[],sheet:[],play:null};
 try{const o=JSON.parse(localStorage.getItem(LAYK)||"null");if(o)LAY={...LAY,...o}}catch(e){}
-const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["album","🖼 Album"],["set","Nastavení"],["st","Administrace"]];
+const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["album","🖼 Album pro TV"],["set","Nastavení"],["st","Administrace"]];
 const LAY_FIXED=["home","set"];
 const LAY_CH=[["over","Přehled"],["pc","Koterie"],["npc","NPC"],["board","Board postav"],["maps","Mapy"],["hd","Handouty"],["net","Síť vztahů"],["gen","🎲 Inspirace"],["music","🎵 Hudba"],["album","🖼 Album"]];
-const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"],["Public profile","Veřejný profil a album"]];
+const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"]];
 const layOrd=(keys,pref)=>{const P=(pref||[]).filter((k,i,a)=>keys.includes(k)&&a.indexOf(k)===i);let q=0;return keys.map(k=>P.includes(k)?P[q++]:k)};
 const laySort=(arr,key,pref)=>{if(!(pref||[]).length)return arr;const ord=layOrd(arr.map(key),pref);return arr.slice().sort((a,b)=>ord.indexOf(key(a))-ord.indexOf(key(b)))};
 let layTimer=null;
 function laySave(){try{localStorage.setItem(LAYK,JSON.stringify(LAY))}catch(e){}
   clearTimeout(layTimer);layTimer=setTimeout(()=>{try{if(typeof WEB!=="undefined"&&WEB.fs&&WEB.user)WEB.fs.doc("users/"+WEB.user.uid).set({layout:{...LAY,play:LAY.play&&Array.isArray(LAY.play.cols)?{cols:Object.fromEntries(LAY.play.cols.map((c,i)=>["c"+i,c]))}:null}},{merge:true}).catch(()=>{})}catch(e){}},600)}
 async function layLoad(){try{if(!(typeof WEB!=="undefined"&&WEB.fs&&WEB.user))return;const d=await WEB.fs.doc("users/"+WEB.user.uid).get();const o=d.exists&&d.data().layout;
-  if(o&&typeof o==="object"){LAY={tabs:o.tabs||[],hide:o.hide||[],ch:o.ch||[],sheet:o.sheet||[],play:o.play&&o.play.cols?{cols:Array.isArray(o.play.cols)?o.play.cols:Object.keys(o.play.cols).sort().map(k=>o.play.cols[k])}:null};try{localStorage.setItem(LAYK,JSON.stringify(LAY))}catch(e){}}}catch(e){}}
+  if(o&&typeof o==="object"){LAY={flat:!!o.flat,tabs:o.tabs||[],hide:o.hide||[],ch:o.ch||[],sheet:o.sheet||[],play:o.play&&o.play.cols?{cols:Array.isArray(o.play.cols)?o.play.cols:Object.keys(o.play.cols).sort().map(k=>o.play.cols[k])}:null};try{localStorage.setItem(LAYK,JSON.stringify(LAY))}catch(e){}}}catch(e){}}
 {const _ic=initCloud;initCloud=async function(){const r=await _ic.apply(this,arguments);try{await layLoad();render()}catch(e){}return r}}
 // horní záložky
 {const _t=tabsList;tabsList=function(){const t=_t.apply(this,arguments);if(PEEK)return t;
@@ -70,7 +70,7 @@ Object.assign(A,{
   layMv:t=>{const kind=t.dataset.kind,ord=layOrd(layItems(kind).map(x=>x[0]),LAY[kind]),i=ord.indexOf(t.dataset.k),j=i+(+t.dataset.d);if(i<0||j<0||j>=ord.length)return;[ord[i],ord[j]]=[ord[j],ord[i]];laySet(kind,ord)},
   layReset:()=>{LAY={tabs:[],hide:[],ch:[],sheet:[],play:null};laySave();render();toast("Rozložení vráceno na výchozí")}});
 document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.layhide;if(!k)return;const s=new Set(LAY.hide);if(e.target.checked)s.delete(k);else s.add(k);LAY.hide=[...s];laySave();
-  const li=e.target.closest("li");if(li)li.classList.toggle("off",!e.target.checked);document.getElementById("tabs").innerHTML=tabsList().map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-current="${UI.tab===k}"${k==="wiz"?' class="wizt"':""}>${l}</button>`).join("");if(typeof tabsMobile==="function")tabsMobile()});
+  const li=e.target.closest("li");if(li)li.classList.toggle("off",!e.target.checked);const op=[...document.querySelectorAll(".laycard details")].map(d=>d.open);render();const ds=document.querySelectorAll(".laycard details");op.forEach((o,i)=>{if(ds[i])ds[i].open=o})});
 // tažení myší (desktop)
 {let drag=null;
   document.addEventListener("dragstart",e=>{const li=e.target.closest&&e.target.closest(".laylist li");if(!li)return;drag=li;li.classList.add("drag");try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",li.dataset.k)}catch(x){}});

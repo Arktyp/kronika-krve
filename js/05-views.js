@@ -10,7 +10,7 @@ function render(){
   if(UI.tab!=="sheet"&&!(UI.tab==="play"&&UI.buy?.kind==="hum"))UI.buy=null;
   const c=cur();
   document.getElementById("who").textContent=UI.tab==="wiz"&&S.draft?`Tvorba postavy: ${S.draft.c.name||"bez jména"}`:c?`${c.name||"Bez jména"}${c.clan?" · "+c.clan:""}${c.example?" · ukázka":""}${PEEK?" · postava hráče "+stPName(PEEK.uid):""}`:"Žádná postava není otevřená";
-  document.getElementById("tabs").innerHTML=tabsList().map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-current="${UI.tab===k}"${k==="wiz"?' class="wizt"':""}>${l}</button>`).join("");
+  document.getElementById("tabs").innerHTML=typeof navHtml==="function"?navHtml():tabsList().map(([k,l])=>`<button data-act="tab" data-tab="${k}" aria-current="${UI.tab===k}"${k==="wiz"?' class="wizt"':""}>${l}</button>`).join("");
   fillDatalists();
   const v=document.getElementById("view");
   if(UI.tab==="wiz"&&!S.draft)UI.tab="chars";
@@ -18,7 +18,7 @@ function render(){
   if(UI.tab==="st"&&!ST.owner)UI.tab="chars";
   if(PEEK&&!["sheet","play","log"].includes(UI.tab))UI.tab="sheet";
   if(UI.tab==="chron"&&!(typeof WEB!=="undefined"&&WEB.on))UI.tab="chars";
-  v.innerHTML=(PEEK?peekBar():"")+({home:vHome,set:vSet,chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,wiki:vWiki,cal:vCal,music:vMusic,io:vIO,st:vAdmin,album:typeof vAlbumTab==="function"?vAlbumTab:vHome})[UI.tab]();
+  v.innerHTML=(PEEK?peekBar():"")+({home:vHome,set:vSet,chars:vChars,chron:vChron,wiz:vWiz,sheet:vSheet,play:vPlay,log:vLog,npc:vNpc,lib:vLib,wiki:vWiki,cal:vCal,music:vMusic,io:vIO,st:vAdmin,album:typeof vAlbumTab==="function"?vAlbumTab:vHome,palbum:typeof vPalbum==="function"?vPalbum:vHome})[UI.tab]();
   applyCollapse();applyLock();applyMaxLen();
   document.getElementById("buy").innerHTML=buyBar();document.body.style.paddingBottom=UI.buy?"140px":"";
   UI.fresh=false;

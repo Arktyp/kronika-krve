@@ -54,8 +54,6 @@ function pubSection(c){const P=pubEnsure(c),on=PUBF.filter(f=>P.show[f[0]]).leng
      <p class="small muted" style="margin:0 0 8px">Obrázky se neukládají do aplikace, jen odkazy. Nahraj obrázek na svůj Google Disk, dej Sdílet → <b>Kdokoli s odkazem</b> a odkaz vlož sem.</p>
      ${P.album.map(item).join("")||`<p class="small muted">Zatím prázdné.</p>`}
      <div class="pubadd"><input type="url" id="pubAlU" placeholder="Odkaz na obrázek (Google Disk)" aria-label="Odkaz na obrázek"><input type="text" id="pubAlC" placeholder="Popisek" aria-label="Popisek"><button class="btn sm pri" data-act="pubAlAdd">+ Přidat</button></div></div></div></section>`}
-// volá ji 32-layout (před řazením sekcí), aby šla sekce přesouvat jako ostatní
-function sheetExtra(h){const c=cur();if(!c)return h;const i=h.lastIndexOf("</section>");if(i<0)return h;return h.slice(0,i+10)+pubSection(c)+h.slice(i+10)}
 
 /* ---------- okno s profilem ---------- */
 function pubModal(p,manage){pubClose();const el=document.createElement("div");el.className="portov";el.id="pubView";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Profil "+(p.name||""));
@@ -87,7 +85,7 @@ function vPubs(m){if(!cloud||!cloud.db)return `<p class="note">Profily fungují 
     <span class="pubcport">${p.portrait?`<img src="${esc(p.portrait)}" alt="">`:`<span>${esc((p.name||"?").charAt(0).toUpperCase())}</span>`}</span>
     <span class="pubcname">${esc(p.name||"Bez jména")}${mine.has(p.cid)?' <span class="chip">tvoje</span>':""}</span>${p.who?`<span class="small muted">${esc(p.who)}</span>`:""}
     ${f.map(x=>`<span class="small"><span class="muted">${esc(x.k)}:</span> ${esc(pubTrim(x.v,50))}</span>`).join("")}${(p.album||[]).length?`<span class="small muted">🖼 ${p.album.length}</span>`:""}</button>`};
-  return `<p class="small muted" style="margin:0 0 12px">Veřejné profily postav v kronice. Jméno a obrázek jsou vidět vždy, zbytek jen to, co hráč sám zveřejní (List postavy → Veřejný profil a album).${manage?" Jako Vypravěč můžeš obrázky z profilů posílat na TV.":""}</p>
+  return `<p class="small muted" style="margin:0 0 12px">Veřejné profily postav v kronice. Jméno a obrázek jsou vidět vždy, zbytek jen to, co hráč sám zveřejní (u postavy záložka Profil a album).${manage?" Jako Vypravěč můžeš obrázky z profilů posílat na TV.":""}</p>
    ${PUB.err?`<p class="note">${esc(PUB.err)}</p>`:""}${PUB.loading?`<p class="muted">Načítám…</p>`:PUB.list.length?`<div class="pubgrid">${PUB.list.map(card).join("")}</div>`:`<p class="note">Zatím tu nejsou žádné profily. Objeví se, jakmile hráči uloží své postavy v kronice.</p>`}`}
 
 /* ---------- album Vypravěče ---------- */
@@ -153,14 +151,14 @@ function staCh(){if(UI.tab==="chron")return CH.open;const L=staMine();if(STA.tvC
 function vAlbumTab(){if(!(typeof WEB!=="undefined"&&WEB.on))return `<section class="sec"><p class="note">Album funguje jen s přihlášením.</p></section>`;
   if(!CH.list&&!CH.loading&&typeof chLoadList==="function")chLoadList();
   const L=staMine(),ch=staCh();
-  return `<section class="sec"><div class="sec-h"><h2>${T("Album","Album obrázků","")}</h2><span class="hint">${STA.items?STA.items.length+" "+plural(STA.items.length,"obrázek","obrázky","obrázků"):""}</span></div>
+  return `<section class="sec"><div class="sec-h"><h2>${T("Album","Album pro TV","")}</h2><span class="hint">${STA.items?STA.items.length+" "+plural(STA.items.length,"obrázek","obrázky","obrázků"):""}</span></div>
    ${L.length?`<div class="card staTvbar"><span class="label" style="margin:0">Posílat na TV kroniky</span><select id="staCh" aria-label="Kronika pro TV">${L.map(m=>`<option value="${esc(m.id)}"${m.id===ch?" selected":""}>${esc(m.name||m.id)}</option>`).join("")}</select>
      <button class="btn sm" data-act="staTvOpen">📺 Otevřít TV okno</button></div>`:`<p class="note small">Na TV můžeš obrázky posílat, až budeš vést nějakou kroniku. Album si ale můžeš chystat už teď.</p>`}
    ${vSta(null)}</section>`}
 {const _t=tabsList;tabsList=function(){const t=_t.apply(this,arguments);if(PEEK||!(staAllowed()||UI.tab==="album"))return t;if(t.some(x=>x[0]==="album"))return t;
-  const i=t.findIndex(x=>x[0]==="set");t.splice(i<0?t.length:i,0,["album","🖼 Album"]);return t}}
+  const i=t.findIndex(x=>x[0]==="set");t.splice(i<0?t.length:i,0,["album","🖼 Album pro TV"]);return t}}
 {const _h=vHome;vHome=function(){const h=_h.apply(this,arguments);if(!staAllowed())return h;const n=(STA.items||[]).length;
-  const tl=tile({tab:"album",ico:"lib",t:"Album",sub:"Obrázky pro TV – místa, Elysium…",stat:n?`${n} ${plural(n,"obrázek","obrázky","obrázků")}`:""});
+  const tl=tile({tab:"album",ico:"lib",t:"Album pro TV",sub:"Obrázky pro TV – místa, Elysium…",stat:n?`${n} ${plural(n,"obrázek","obrázky","obrázků")}`:""});
   const mark='<button class="tile" data-act="tab" data-tab="set"';const i=h.indexOf(mark);return i<0?h:h.slice(0,i)+tl+h.slice(i)}}
 document.addEventListener("change",e=>{if(e.target.id==="staCh"){STA.tvCh=e.target.value;try{localStorage.setItem(LKEY+"-staCh",STA.tvCh)}catch(x){}}});
 Object.assign(A,{
