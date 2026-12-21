@@ -1439,3 +1439,4 @@ body:has(.pmov.pdrag){cursor:grabbing;user-select:none}
 .tvimg img{max-width:94vw;max-height:86vh;object-fit:contain;box-shadow:0 20px 80px rgba(0,0,0,.8)}
 .tvimg figcaption{font-family:var(--f-head,serif);font-size:2.2rem;color:#f3e9e4;text-shadow:0 2px 10px #000}
 .portfig img.imgbad{min-width:280px;min-height:140px}
+.staTvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.staTvbar select{width:auto;flex:0 1 260px}

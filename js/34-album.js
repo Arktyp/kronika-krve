@@ -32,8 +32,8 @@ function lbOpen(src,cap,opt){opt=opt||{};lbClose();const el=document.createEleme
   el._tv=opt.tv||null;document.body.appendChild(el);setTimeout(()=>{const b=el.querySelector("[data-lb=close]");if(b)b.focus()},30)}
 function lbClose(){const e=document.getElementById("imgLb");if(e)e.remove()}
 document.addEventListener("click",e=>{const lb=document.getElementById("imgLb");if(!lb||!lb.contains(e.target))return;const b=e.target.closest("[data-lb]");
-  if(!b){if(e.target===lb)lbClose();return}if(b.dataset.lb==="tv"&&lb._tv){tvImg(lb._tv.u,lb._tv.cap);return}lbClose()});
-async function tvImg(u,cap){if(!CH.open){toast("Otevři kroniku");return}try{await tvSet({kind:"img",u:/^data:/.test(u)?u:bigImg(u),cap:cap||""});toast("Na TV: "+(cap||"obrázek"))}catch(e){toast("Na TV to nejde poslat – otevři TV okno a zkontroluj pravidla Firestore")}}
+  if(!b){if(e.target===lb)lbClose();return}if(b.dataset.lb==="tv"&&lb._tv){tvImg(lb._tv.u,lb._tv.cap,lb._tv.ch);return}lbClose()});
+async function tvImg(u,cap,chid){chid=chid||CH.open;if(!chid){toast("Vyber kroniku, do jejíž TV se má obrázek poslat");return}try{await cloud.db.doc(`chronicles/${chid}/tv/now`).set({kind:"img",u:/^data:/.test(u)?u:bigImg(u),cap:cap||"",at:Date.now()});toast("Na TV: "+(cap||"obrázek"))}catch(e){toast("Na TV to nejde poslat – otevři TV okno a zkontroluj pravidla Firestore")}}
 
 /* ---------- editor na listu postavy ---------- */
 const pubTrim=(s,n)=>{s=String(s||"").replace(/\s+/g," ").trim();return s.length>n?s.slice(0,n-1)+"…":s};
@@ -108,7 +108,7 @@ function vSta(m){if(STA.items===null){staLoad();return `<p class="muted">Načít
    <div class="card staadd"><input type="url" id="staU" placeholder="Odkaz na obrázek (Google Disk)" aria-label="Odkaz na obrázek"><input type="text" id="staN" placeholder="Název, např. Elysium – galerie" aria-label="Název"><input type="text" id="staC" placeholder="Kategorie, např. Místa" list="staCats" aria-label="Kategorie" value="${esc(STA.cat)}"><button class="btn pri" data-act="staAdd">+ Přidat</button>
     <datalist id="staCats">${[...new Set([...cats,"Elysium","Místa","Budovy","Postavy","Předměty","Nálada"])].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></div>
    <div class="inline" style="gap:6px;flex-wrap:wrap;margin:12px 0">${cats.length?`<button class="btn sm${STA.cat?"":" pri"}" data-act="staCat" data-v="">Vše (${STA.items.length})</button>${cats.map(c=>`<button class="btn sm${STA.cat===c?" pri":""}" data-act="staCat" data-v="${esc(c)}">${esc(c)} (${STA.items.filter(x=>x.cat===c).length})</button>`).join("")}`:""}
-    <span class="grow"></span>${CH.tv&&CH.tv.kind==="img"?`<span class="small">Na TV: <b>${esc(CH.tv.cap||"obrázek")}</b></span>`:""}<button class="btn sm" data-act="tvClear">Zhasnout TV</button></div>
+    <span class="grow"></span>${UI.tab==="chron"&&CH.tv&&CH.tv.kind==="img"?`<span class="small">Na TV: <b>${esc(CH.tv.cap||"obrázek")}</b></span>`:""}${staCh()?`<button class="btn sm" data-act="staTvClear">Zhasnout TV</button>`:""}</div>
    ${list.length?`<div class="stagrid">${list.map(card).join("")}</div>`:`<p class="note">${STA.items.length?"V této kategorii nic není.":"Album je zatím prázdné. Přidej první obrázek nahoře."}</p>`}`}
 
 /* ---------- napojení na kroniku ---------- */
@@ -142,5 +142,27 @@ Object.assign(A,{
   staCat:t=>{STA.cat=t.dataset.v||"";render()},staEdit:t=>{STA.edit=t.dataset.id;render()},staEditNo:()=>{STA.edit=null;render()},
   staEditSave:t=>{const x=STA.items.find(i=>i.id===t.dataset.id);if(!x)return;const g=id=>((document.getElementById(id)||{}).value||"").trim();const u=g("staEU");if(/^https?:\/\//i.test(u))x.u=u;x.name=g("staEN");x.cat=g("staEC");STA.edit=null;staSave();render()},
   staRm:t=>{STA.items=STA.items.filter(i=>i.id!==t.dataset.id);UI.confirm=null;staSave();render()},
-  staTv:t=>{const x=STA.items.find(i=>i.id===t.dataset.id);if(x)tvImg(x.u,x.name)},
-  staView:t=>{const x=STA.items.find(i=>i.id===t.dataset.id);if(x)lbOpen(x.u,x.name,{tv:{u:x.u,cap:x.name}})}});
+  staTv:t=>{const x=STA.items.find(i=>i.id===t.dataset.id);if(x)tvImg(x.u,x.name,staCh())},
+  staView:t=>{const x=STA.items.find(i=>i.id===t.dataset.id);if(x)lbOpen(x.u,x.name,{tv:{u:x.u,cap:x.name,ch:staCh()}})}});
+
+/* ---------- Album jako samostatná záložka nahoře ---------- */
+const staMine=()=>(CH.list||[]).filter(m=>chCanManage(m));
+const staAllowed=()=>typeof WEB!=="undefined"&&WEB.on&&(!!ST.owner||staMine().length>0||(STA.items||[]).length>0);
+function staCh(){if(UI.tab==="chron")return CH.open;const L=staMine();if(STA.tvCh&&L.some(m=>m.id===STA.tvCh))return STA.tvCh;
+  if(CH.open&&L.some(m=>m.id===CH.open))return CH.open;try{const k=localStorage.getItem(LKEY+"-staCh");if(k&&L.some(m=>m.id===k))return k}catch(e){}return L[0]?L[0].id:null}
+function vAlbumTab(){if(!(typeof WEB!=="undefined"&&WEB.on))return `<section class="sec"><p class="note">Album funguje jen s přihlášením.</p></section>`;
+  if(!CH.list&&!CH.loading&&typeof chLoadList==="function")chLoadList();
+  const L=staMine(),ch=staCh();
+  return `<section class="sec"><div class="sec-h"><h2>${T("Album","Album obrázků","")}</h2><span class="hint">${STA.items?STA.items.length+" "+plural(STA.items.length,"obrázek","obrázky","obrázků"):""}</span></div>
+   ${L.length?`<div class="card staTvbar"><span class="label" style="margin:0">Posílat na TV kroniky</span><select id="staCh" aria-label="Kronika pro TV">${L.map(m=>`<option value="${esc(m.id)}"${m.id===ch?" selected":""}>${esc(m.name||m.id)}</option>`).join("")}</select>
+     <button class="btn sm" data-act="staTvOpen">📺 Otevřít TV okno</button></div>`:`<p class="note small">Na TV můžeš obrázky posílat, až budeš vést nějakou kroniku. Album si ale můžeš chystat už teď.</p>`}
+   ${vSta(null)}</section>`}
+{const _t=tabsList;tabsList=function(){const t=_t.apply(this,arguments);if(PEEK||!(staAllowed()||UI.tab==="album"))return t;if(t.some(x=>x[0]==="album"))return t;
+  const i=t.findIndex(x=>x[0]==="set");t.splice(i<0?t.length:i,0,["album","🖼 Album"]);return t}}
+{const _h=vHome;vHome=function(){const h=_h.apply(this,arguments);if(!staAllowed())return h;const n=(STA.items||[]).length;
+  const tl=tile({tab:"album",ico:"lib",t:"Album",sub:"Obrázky pro TV – místa, Elysium…",stat:n?`${n} ${plural(n,"obrázek","obrázky","obrázků")}`:""});
+  const mark='<button class="tile" data-act="tab" data-tab="set"';const i=h.indexOf(mark);return i<0?h:h.slice(0,i)+tl+h.slice(i)}}
+document.addEventListener("change",e=>{if(e.target.id==="staCh"){STA.tvCh=e.target.value;try{localStorage.setItem(LKEY+"-staCh",STA.tvCh)}catch(x){}}});
+Object.assign(A,{
+  staTvClear:async()=>{const ch=staCh();if(!ch)return;try{await cloud.db.doc(`chronicles/${ch}/tv/now`).set({kind:"clear",at:Date.now()});toast("TV zatemněna")}catch(e){toast("Nepovedlo se.")}},
+  staTvOpen:()=>{const ch=staCh();if(!ch)return;cloud.db.doc(`chronicles/${ch}/tv/now`).set({kind:"clear",at:Date.now()}).catch(()=>{});const w=window.open(location.pathname+"?tv="+encodeURIComponent(ch),"kk-tv","width=1280,height=720");if(!w)toast("Prohlížeč okno zablokoval – povol vyskakovací okna pro tuto stránku.")}});

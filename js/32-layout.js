@@ -23,7 +23,7 @@ const ritWord=(L,n)=>isFormula(L)?plural(n,"formuli","formule","formulí"):L.rit
 const LAYK=LKEY+"-layout";
 let LAY={tabs:[],hide:[],ch:[],sheet:[],play:null};
 try{const o=JSON.parse(localStorage.getItem(LAYK)||"null");if(o)LAY={...LAY,...o}}catch(e){}
-const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["set","Nastavení"],["st","Administrace"]];
+const LAY_TABS=[["home","⌂ Menu"],["chars","Postavy"],["wiz","Průvodce"],["sheet","List postavy"],["play","Hra"],["log","Deník a XP"],["chron","Kroniky"],["cal","Herní dny"],["wiki","Wiki"],["npc","Moje NPC"],["album","🖼 Album"],["set","Nastavení"],["st","Administrace"]];
 const LAY_FIXED=["home","set"];
 const LAY_CH=[["over","Přehled"],["pc","Koterie"],["npc","NPC"],["board","Board postav"],["maps","Mapy"],["hd","Handouty"],["net","Síť vztahů"],["gen","🎲 Inspirace"],["music","🎵 Hudba"],["album","🖼 Album"]];
 const LAY_SHEET=[["Identity","Identita"],["Look & History","Vzhled a minulost"],["Description","Popis"],["Attributes","Atributy"],["Skills","Dovednosti"],["Disciplines","Disciplíny"],["Merits, Flaws & Backgrounds","Výhody a slabosti"],["Equipment","Vybavení"],["Custom","Vlastní sekce"],["Convictions & Touchstones","Přesvědčení a ukotvení"],["Public profile","Veřejný profil a album"]];
