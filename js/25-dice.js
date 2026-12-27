@@ -41,12 +41,16 @@ function diceShow(r,who,onlyRR){if(!DICE.on||!r||!r.dice||!r.dice.length)return;
     dies.forEach((el,i)=>{if(el.classList.contains("landed"))return;if(t>=stopAt[i])land(el,i);else{all=false;const v=1+Math.floor(Math.random()*10);el.querySelector(".face").outerHTML=dieFace({v,h:r.dice[i].h}).match(/<span class="face">.*?<\/span>/)[0];el.querySelector(".dnum").textContent=v}});
     if(all){clearInterval(DICE.t);finish()}},70)}
 
+/* animace jen pro hod, který hráč právě udělal na tomhle zařízení – ne pro hody, které dorazí synchronizací
+   po spuštění aplikace, po návratu do neaktivní karty nebo z jiného zařízení */
+DICE.act=0;["pointerdown","keydown","change"].forEach(ev=>document.addEventListener(ev,()=>{DICE.act=Date.now()},true));
+const diceFresh=()=>!document.hidden&&Date.now()-DICE.act<5000;
 /* zachytí nový hod po každém překreslení */
 function diceCheck(){if(typeof TVMODE!=="undefined"&&TVMODE)return;
   const c=typeof cur==="function"?cur():null;
   if(c&&Array.isArray(c.rolls)){const key=c.id||S.cur||"_",r=c.rolls[0],sig=r?r.id+(r.rerolled?":rr":""):"";
     if(!(key in DICE.seen))DICE.seen[key]=sig;
-    else if(sig&&sig!==DICE.seen[key]){const wasRR=DICE.seen[key]===r.id&&r.rerolled;DICE.seen[key]=sig;if(r.dice&&r.dice.length)diceShow(r,c.name||"",wasRR)}}
+    else if(sig&&sig!==DICE.seen[key]){const wasRR=DICE.seen[key]===r.id&&r.rerolled;DICE.seen[key]=sig;if(r.dice&&r.dice.length&&diceFresh())diceShow(r,c.name||"",wasRR)}}
   if(UI.npcRoll&&UI.npcRoll!==DICE.npc){DICE.npc=UI.npcRoll;const nr=UI.npcRoll,n=(CH.npcs||[]).find(x=>x.id===nr.id)||(S.npcs||[]).find(x=>x.id===nr.id);diceShow({label:nr.label,dice:nr.dice,diff:0,kind:"roll"},n?n.name:"NPC")}}
 {const _r=render;render=function(){const r=_r.apply(this,arguments);try{diceCheck()}catch(e){console.error(e)}return r}}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("diceOv"))diceClose()});
