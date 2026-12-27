@@ -25,7 +25,7 @@ function tabsList(){if(PEEK)return [["sheet","List postavy"],["play","Hra"],["lo
   t.push(["wiki","Wiki"]);if(UI.tab==="lib")t.push(["lib","Knihovna"]);t.push(["npc","Moje NPC"],["set","Nastavení"]);if(ST.owner)t.push(["st","Administrace"]);return t}
 {const _r=render;render=function(){_r();hubAfterRender()}}
 function hubAfterRender(){const home=UI.tab==="home"&&!PEEK;document.body.classList.toggle("athome",home);
-  const v=document.getElementById("view");if(HUB.last!==UI.tab&&v&&HUB.motion){v.classList.remove("vin");void v.offsetWidth;v.classList.add("vin")}HUB.last=UI.tab;
+  const v=document.getElementById("view");if(HUB.last!==UI.tab&&v&&HUB.motion){v.classList.remove("vin");void v.offsetWidth;v.classList.add("vin");HUB.vinAt=Date.now();clearTimeout(HUB.vinT);HUB.vinT=setTimeout(()=>v.classList.remove("vin"),520)}else if(v&&v.classList.contains("vin")&&Date.now()-(HUB.vinAt||0)>90){clearTimeout(HUB.vinT);v.classList.remove("vin")}HUB.last=UI.tab;
   if(home)hubLightInit()}
 function hubLightInit(){const h=document.querySelector(".hub");if(!h||h.dataset.l)return;h.dataset.l="1";
   h.addEventListener("pointermove",e=>{const r=h.getBoundingClientRect();h.style.setProperty("--mx",((e.clientX-r.left)/r.width*100)+"%");h.style.setProperty("--my",((e.clientY-r.top)/r.height*100)+"%")})}

@@ -91,7 +91,10 @@ function fxHackScene(tile,go){tile.classList.add("hackgo");const name=(tile.quer
 /* ---------- napojení na vykreslování ---------- */
 function fxKey(){if(PEEK)return "peek";let k=UI.tab;if(UI.tab==="chron")k+="|"+(CH.open||"")+"|"+(CH.open?(UI.chTab||"over"):"");if(UI.tab==="st")k+="|"+(typeof ADM!=="undefined"?ADM.view:"");return k}
 function fxAfterRender(){const k=fxKey(),prev=FX.key,changed=prev!==null&&prev!==k&&prev!=="__scene";FX.key=k;
-  if(changed&&!(typeof TVMODE!=="undefined"&&TVMODE)&&UI.tab!=="home"&&!FX.scening){
+  // přechod jen když ho vyvolal hráč (klik/klávesa před chvílí) a ne víckrát za sebou – při načítání se
+  // klíč mění několikrát (obnovení záložky, otevření kroniky z adresy…) a opakované animace působily jako problikávání
+  const user=typeof DICE!=="undefined"&&Date.now()-(DICE.act||0)<1200,calm=Date.now()-(FX.lastT||0)>700;
+  if(changed&&user&&calm&&!(typeof TVMODE!=="undefined"&&TVMODE)&&UI.tab!=="home"&&!FX.scening){FX.lastT=Date.now();
     if(fxOn("trans"))fxS().trans();if(fxOn("appear"))fxAppearView()}
   const m=document.querySelector(".modal-bg .modal");if(fxOn("appear")){if(m&&!FX.modal){m.classList.add(fxS().appear);if(FX.skin==="gothic")fxSmokeAt(m.getBoundingClientRect(),8)}else if(!m&&FX.modal&&FX.skin==="gothic")fxSmokeAt(FX.modal,8)}
   FX.modal=m?m.getBoundingClientRect():null}
